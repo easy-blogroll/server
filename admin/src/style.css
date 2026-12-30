@@ -1,0 +1,141 @@
+/* Reserve the scrollbar space without offsetting RSuite popups from their triggers. */
+html { scrollbar-gutter: stable; }
+@supports (scrollbar-gutter: stable) {
+  /* The root gutter already compensates for the scrollbar when RSuite locks scrolling. */
+  body.rs-modal-open { padding-right: 0 !important; }
+}
+#root { min-height: 100vh; }
+.preferences { margin-inline-start: auto; }
+.field { display: grid; gap: .3rem; margin-bottom: 1rem; }
+.secret {
+  display: block;
+  margin-block: .5rem;
+  padding: .75rem;
+  background: var(--rs-bg-well);
+  font-family: monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#recovery-code:focus, #build-secret:focus { caret-color: transparent; }
+.settings-item-name { min-width: 0; overflow-wrap: anywhere; }
+.import-skipped { width: 100%; table-layout: fixed; border-collapse: collapse; overflow-wrap: anywhere; }
+.import-skipped th, .import-skipped td { text-align: start; vertical-align: top; padding: .5rem; border-bottom: 1px solid var(--rs-divider-border); }
+.toast-stack {
+  position: fixed;
+  display: grid;
+  z-index: 10;
+  pointer-events: none;
+  gap: 12px;
+  bottom: 20px;
+  right: 20px;
+  width: min(344px, calc(100vw - 40px));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+.toast-stack > * { pointer-events: auto; }
+#root:has(.toast-stack:not(:empty)) main { padding-bottom: 15rem; }
+#settings-toasts > .rs-toast-container { position: static; }
+#deployment-toast ul { padding-inline-start: 1.3rem; overflow-wrap: anywhere; }
+
+:root {
+  --panel: #fff;
+  --line: #e1e6ef;
+  --muted: #596a83;
+  --soft: #f8fafc;
+  --accent: #2851c2;
+  --tint: #edf2ff;
+  --red: #bf293c;
+  --canvas: #f6f8fb;
+  --ink: #1b283e;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --panel: #1b2536;
+  --line: #344156;
+  --muted: #a9b9d1;
+  --soft: #162030;
+  --accent: #a4bfff;
+  --tint: #263b62;
+  --red: #ff9ca6;
+  --canvas: #101724;
+  --ink: #e7edf7;
+}
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font: 14px/1.55 system-ui, sans-serif;
+  --rs-bg-card: var(--panel);
+  --rs-bg-overlay: var(--panel);
+  --rs-input-bg: var(--panel);
+  --rs-text-primary: var(--ink);
+  --rs-text-secondary: var(--muted);
+  --rs-border-primary: var(--line);
+  --rs-btn-primary-bg: #3459d9;
+  --rs-btn-primary-hover-bg: #2447bc;
+}
+.topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar-inner { margin-inline: auto; width: min(1080px,93%); min-height: 68px; padding: 0; gap: 28px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; margin-right: 18px; font-size: 19px; }
+.brand svg { box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: #3459d9; color: white; }
+.bar-inner nav {
+  --rs-navs-text: var(--muted);
+  --rs-navs-selected: var(--accent);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: max-content;
+  align-self: stretch;
+  align-items: stretch;
+  gap: 10px;
+}
+.bar-inner nav a { padding: 0; font-weight: 500; }
+.bar-inner nav > .rs-nav-bar,
+.bar-inner nav .rs-ripple-pond { display: none; }
+.auth-layout { margin-inline: auto; width: min(420px,93%); padding: clamp(40px,16vh,154px) 0 36px; }
+.auth-layout article,.settings-page article { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.auth-layout article { padding: 32px; box-shadow: 0 8px 28px #0c182509; }
+.auth-layout h1 { font-size: 24px; line-height: 1.55; margin: 0; }
+.auth-layout p { margin: 6px 0 24px; color: var(--muted); }
+.auth-layout label { font-weight: 600; }
+.auth-layout .field { gap: 8px; margin-bottom: 18px; }
+.auth-layout input,.auth-layout button { height: 44px; border-radius: 8px; }
+.auth-layout #passkey-login { gap: 7px; }
+#deployment-toast .deployment-options { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.auth-layout [inputmode=numeric] { text-align: center; letter-spacing: .4em; font-size: 20px; }
+.factor-actions { display: flex; justify-content: space-between; margin-top: 12px; }
+.factor-actions button { height: auto; padding: 4px 0; }
+.settings-page { width: min(900px,93%); margin: auto; padding: 34px 0; }
+.settings-page h1 { font-size: 26px; line-height: 1.55; margin: 0; }
+.settings-page h2 { font-size: 16px; line-height: 1.55; margin: 26px 0 10px; }
+.key-actions { margin-top: 14px; }
+.settings-page h3 { font-size: 15px; line-height: 1.55; margin: 0; }
+.settings-page p { color: var(--muted); }
+.setting-row { display: flex; gap: 18px; align-items: center; padding: 20px 24px; }
+.setting-row > div:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.setting-row p,.recovery p { margin: 5px 0 0; font-size: 13px; }
+.setting-row + .setting-row,.webhook-list .setting-row,#authenticator,#passkeys,.recovery,.device { border-top: 1px solid var(--line); }
+#webhook-warning { border-top-left-radius: 0; border-top-right-radius: 0; }
+.device { margin-inline: 44px 24px; padding: 14px 0; }
+.recovery,#build-secret-settings { padding: 20px 24px; }
+#build-secret-settings p { margin: 0 0 14px; }
+.key-field { position: relative; flex: 1; min-width: 0; }
+.key-field input { padding-right: 70px; height: 40px; background: var(--soft); font-family: monospace; }
+.settings-page .key-field .reveal-key { border: 0; position: absolute; right: 3px; top: 3px; background: transparent; }
+.settings-page .rs-btn { gap: 6px; border-radius: 8px; }
+.settings-page .rs-btn[data-appearance=primary]:enabled { background: #3459d9; color: white; }
+.settings-page .rs-btn[data-appearance=primary]:enabled:hover { background: #2447bc; }
+.settings-page .rs-btn[data-color=red]:enabled { border-color: transparent; color: var(--red); }
+.settings-page .rs-btn[data-color=red]:enabled:hover { color: white; background: #c33240; }
+.key-field input, .moderation #site-query { background-color: var(--panel); color: var(--ink); }
+.settings-page .rs-btn[data-appearance=default],.auth-layout .rs-btn[data-appearance=default] { background: var(--panel); border: 1px solid var(--line); }
+@media(max-width:720px) {
+  .bar-inner { gap: 12px; padding-block: 10px; }
+  .brand { margin-right: 0; }
+  .bar-inner nav a { min-height: 36px; }
+  .settings-page { padding-top: 22px; }
+}
+@media(max-width:570px) {
+  .setting-row { padding: 16px; gap: 10px; flex-wrap: wrap; }
+  .key-actions { flex-wrap: wrap; }
+  .key-field { flex-basis: 100%; }
+  .auth-layout article { padding: 24px; }
+}

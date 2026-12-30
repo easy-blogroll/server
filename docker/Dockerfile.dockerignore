@@ -1,0 +1,12 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!index.js
+!assets.js
+!core/**
+!drizzle/**
+!scripts/db-migrate.js
+!admin/index.html
+!admin/vite.config.js
+!admin/src/**

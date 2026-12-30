@@ -1,0 +1,8 @@
+packages:
+  - cloudflare
+  - vercel
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  sharp: true
+  workerd: true
