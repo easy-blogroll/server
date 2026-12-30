@@ -133,6 +133,7 @@ export async function migrate(database) {
       try {
         await unlockDatabase(db);
       } catch (error) {
+        // eslint-disable-next-line no-unsafe-finally -- Surface unlock errors only after a successful migration.
         if (!migrationError) throw error;
       }
     }

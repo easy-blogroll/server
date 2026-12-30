@@ -53,6 +53,8 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
 
   useEffect(() => {
     if (searchPending) return;
+    // A new filters object also triggers a refresh after moderation.
+    const { status, q, page, limit } = filters;
     const version = requestVersion.current;
     const params = new URLSearchParams({ status, page, limit });
     if (q.trim()) params.set('q', q.trim());
@@ -65,7 +67,7 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
         setResult(data);
       }
     }).catch(error => { if (requestVersion.current === version) setListError(error); });
-    return () => { requestVersion.current++; };
+    return () => { requestVersion.current += 1; };
   }, [filters, searchPending]);
 
   useEffect(() => {
@@ -211,19 +213,19 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
       </footer>}
     </div>
   </main>
-    {dialog && <SiteDialog key={dialog.operation ?? 'detail'} dialog={dialog} onClose={() => setDialog(null)}
-      onAction={actOn} onConfirm={() => mutate(dialog)} />}
-    {importing && <ImportSites onClose={onCloseImport} onImport={imported} />}
-    {importResult && <ImportResult result={importResult} onClose={dismissImportResult} />}
-    <div className="toast-stack">
-      {notice && <Notification id="moderation-result" type={notice.error ? 'error' : 'success'}
-        closable onClose={() => setNotice(null)} role={notice.error ? 'alert' : 'status'}>
-        {notice.error ? <>
-          {formatRequestError(t, notice.error, { notFound: 'siteNotFound' })}
-          <Button id="refresh-sites" appearance="link" onClick={() => filter({ page })}>{t('refresh')}</Button>
-        </> : t(notice.key, { count: notice.changedCount })}
-      </Notification>}
-      {children}
-    </div>
+  {dialog && <SiteDialog key={dialog.operation ?? 'detail'} dialog={dialog} onClose={() => setDialog(null)}
+    onAction={actOn} onConfirm={() => mutate(dialog)} />}
+  {importing && <ImportSites onClose={onCloseImport} onImport={imported} />}
+  {importResult && <ImportResult result={importResult} onClose={dismissImportResult} />}
+  <div className="toast-stack">
+    {notice && <Notification id="moderation-result" type={notice.error ? 'error' : 'success'}
+      closable onClose={() => setNotice(null)} role={notice.error ? 'alert' : 'status'}>
+      {notice.error ? <>
+        {formatRequestError(t, notice.error, { notFound: 'siteNotFound' })}
+        <Button id="refresh-sites" appearance="link" onClick={() => filter({ page })}>{t('refresh')}</Button>
+      </> : t(notice.key, { count: notice.changedCount })}
+    </Notification>}
+    {children}
+  </div>
   </>;
 }

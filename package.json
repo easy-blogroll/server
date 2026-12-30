@@ -9,7 +9,10 @@
     "build": "vite build admin --base=/admin/",
     "db:migrate": "node scripts/db-migrate.js",
     "deploy": "pnpm --dir cloudflare exec node release.js deploy --repository-root",
-    "preview": "pnpm --dir cloudflare exec node release.js preview --repository-root"
+    "preview": "pnpm --dir cloudflare exec node release.js preview --repository-root",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-branches=80 --test-coverage-include=\"index.js\" --test-coverage-include=\"assets.js\" --test-coverage-include=\"core/**/*.js\" --test-coverage-include=\"admin/src/**/*.js\" --test-coverage-include=\"admin/src/**/*.jsx\" --test-coverage-include=\"cloudflare/*.js\" --test-coverage-include=\"vercel/**/*.{js,mjs}\" --test-coverage-include=\"scripts/*.js\"",
+    "lint": "eslint . --max-warnings=0",
+    "format": "eslint . --fix --fix-type layout"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "7.3.1",
@@ -33,8 +36,14 @@
     "rsuite": "^6.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.1.2",
     "@types/node": "26.6.12",
     "drizzle-kit": "0.31.11",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-unicorn": "81.0.2",
+    "globals": "17.15.1",
     "jsdom": "^31.3.0",
     "vite": "^8.4.6"
   },

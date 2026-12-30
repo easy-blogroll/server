@@ -96,7 +96,7 @@ export function PasskeySettings() {
         setAdding(false);
         toast('passkeyAdded');
       }))}><Modal.Body><Field name="name" label={t('passkeyName')} required={false} autoFocus hint={t('optionalName')} />
-        <Feedback message={action.message} /></Modal.Body>
+          <Feedback message={action.message} /></Modal.Body>
         <Modal.Footer><Button onClick={() => setAdding(false)} disabled={action.busy}>{t('cancel')}</Button>
           <Submit busy={action.busy}>{t('addPasskey')}</Submit></Modal.Footer></form></Modal>}
     {removing && <Modal open size="xs" role="alertdialog" onClose={action.busy ? undefined : () => setRemoving(null)}>

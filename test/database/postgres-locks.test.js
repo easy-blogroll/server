@@ -15,7 +15,7 @@ function migrateWithLockTimeout(database) {
   return migrate({
     withConnection: work => database.withConnection(async db => {
       // Fail before the pool's 10s idle eviction can release a leaked lock.
-      await db.query(`SET lock_timeout = '5s'`);
+      await db.query('SET lock_timeout = \'5s\'');
       return work(db);
     }),
   });

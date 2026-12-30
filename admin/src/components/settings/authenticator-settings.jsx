@@ -84,11 +84,11 @@ export function AuthenticatorSettings() {
   return <section id="authenticator">
     <div className="setting-row"><div><h3>{t('twoStep')} {status.data && <Tag color={enabled ? 'green' : undefined}>{t(enabled ? 'enabled' : 'disabled')}</Tag>}</h3>
       <p>{t('factorHint')}</p></div>
-      {status.data && <Button id={enabled ? 'begin-disable-totp' : 'setup-totp'} disabled={action.busy} onClick={() => {
-        action.clearMessage();
-        if (enabled) setDisabling('disable');
-        else action.run(async () => setFlow(await request(totp + '/setup', 'POST', {})));
-      }}>{t(enabled ? 'disableShort' : 'enableShort')}</Button>}
+    {status.data && <Button id={enabled ? 'begin-disable-totp' : 'setup-totp'} disabled={action.busy} onClick={() => {
+      action.clearMessage();
+      if (enabled) setDisabling('disable');
+      else action.run(async () => setFlow(await request(totp + '/setup', 'POST', {})));
+    }}>{t(enabled ? 'disableShort' : 'enableShort')}</Button>}
     </div>
     {status.error ? <SettingsLoadError {...status} /> : !status.data && <SettingsPlaceholder />}
     {flow && <Modal open size="xs" onClose={action.busy ? undefined : () => setFlow(null)}>
@@ -101,17 +101,17 @@ export function AuthenticatorSettings() {
         setFlow(null);
         showSuccess('twoStepEnabled');
       }))}>
-      <p>{t('setupHint')}</p>
-      <div className="field">
-        <QRCodeSVG value={flow.otpauthUri} size={192} level="M" marginSize={4} title={t('setupQrCode')}
-          style={{ maxWidth: '100%', height: 'auto' }} />
-        <label htmlFor="totp-secret">{t('secret')}</label>
-        <output id="totp-secret" className="secret">{new URL(flow.otpauthUri).searchParams.get('secret')}</output>
-      </div>
-      <TotpField autoFocus />
-      <HStack wrap><Submit busy={action.busy}>{t('confirm')}</Submit>
-        <Button appearance="subtle" disabled={action.busy} onClick={() => setFlow(null)}>{t('cancel')}</Button></HStack>
-      <Feedback message={action.message} /></form></Modal.Body></Modal>}
+        <p>{t('setupHint')}</p>
+        <div className="field">
+          <QRCodeSVG value={flow.otpauthUri} size={192} level="M" marginSize={4} title={t('setupQrCode')}
+            style={{ maxWidth: '100%', height: 'auto' }} />
+          <label htmlFor="totp-secret">{t('secret')}</label>
+          <output id="totp-secret" className="secret">{new URL(flow.otpauthUri).searchParams.get('secret')}</output>
+        </div>
+        <TotpField autoFocus />
+        <HStack wrap><Submit busy={action.busy}>{t('confirm')}</Submit>
+          <Button appearance="subtle" disabled={action.busy} onClick={() => setFlow(null)}>{t('cancel')}</Button></HStack>
+        <Feedback message={action.message} /></form></Modal.Body></Modal>}
     {enabled && <>
       <div id="replacement-code" className="recovery">
         <h3>{t('recoveryCode')}</h3><p id="recovery-hint">{t('recoveryHint')}</p>
@@ -122,9 +122,9 @@ export function AuthenticatorSettings() {
             aria-describedby="recovery-hint" autoComplete="off" readOnly />
           <RevealKey visible={codeVisible} label={t(codeVisible ? 'hideCode' : 'viewCode')} id="toggle-recovery-code" type="button" disabled={action.busy || needsReplacement}
             loading={codeLoading} aria-busy={codeLoading} aria-controls="recovery-code" onClick={toggleCode} />
-          </div>
-          <CopyKey id="copy-recovery-code" value={code} load={async () => (await request(recoveryPath)).recoveryCode}
-            action={action} disabled={action.busy || needsReplacement} />
+        </div>
+        <CopyKey id="copy-recovery-code" value={code} load={async () => (await request(recoveryPath)).recoveryCode}
+          action={action} disabled={action.busy || needsReplacement} />
         <Button id="replace-recovery-code" disabled={action.busy || needsReplacement} onClick={() => {
           action.clearMessage();
           setDisabling('replace');

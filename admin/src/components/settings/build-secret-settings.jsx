@@ -36,11 +36,11 @@ export function BuildSecretSettings() {
     <p>{t('buildSecretHint')}</p>
     <HStack className="key-actions" spacing="0.625rem">
       <div className="key-field">
-      <Input id="build-secret" flex="1 1 0" minWidth={0} type={secret ? 'text' : 'password'} value={secret ?? ''}
-        placeholder={secret ? undefined : '••••••••'} aria-label={t('buildSecret')} autoComplete="off" readOnly />
-      <RevealKey visible={Boolean(secret)} label={t(secret ? 'hide' : 'show')} id="show-secret" shrink={0} aria-controls="build-secret" disabled={action.busy} onClick={() => action.run(async () => {
-        setSecret(secret ? null : (await request(path)).secret);
-      })} />
+        <Input id="build-secret" flex="1 1 0" minWidth={0} type={secret ? 'text' : 'password'} value={secret ?? ''}
+          placeholder={secret ? undefined : '••••••••'} aria-label={t('buildSecret')} autoComplete="off" readOnly />
+        <RevealKey visible={Boolean(secret)} label={t(secret ? 'hide' : 'show')} id="show-secret" shrink={0} aria-controls="build-secret" disabled={action.busy} onClick={() => action.run(async () => {
+          setSecret(secret ? null : (await request(path)).secret);
+        })} />
       </div>
       <CopyKey id="copy-secret" value={secret} load={async () => (await request(path)).secret} action={action} />
       <Button id="reset-secret" shrink={0} disabled={action.busy} onClick={() => {

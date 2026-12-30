@@ -122,7 +122,9 @@ In the admin portal, open **Settings → Build secret**, then click **Show** and
 
 ## Run tests
 
-Run `pnpm build` and `pnpm test` from the repository root.
+From the repository root, run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm build` and `pnpm test:coverage`.
+Use `pnpm format` to fix layout issues and `pnpm test` to run tests without coverage.
+CI requires 80% aggregate branch coverage across application modules loaded by the tests, including transformed admin JSX. Node.js 24 omits files that never load.
 
 To include the real database integration tests, set `TEST_MYSQL_URL` and `TEST_PG_URL` for disposable database instances. The test users need permission to create and drop isolated test databases. The PostgreSQL test user must also be able to create and drop temporary login roles.
 

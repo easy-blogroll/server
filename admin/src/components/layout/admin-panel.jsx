@@ -51,11 +51,11 @@ export function AdminPanel({ settingsPage, headerProps }) {
   const deploymentToast = <DeploymentToast deployment={deployment} />;
   return <>
     <PortalHeader {...headerProps} navigation={<Nav as="nav" aria-label={t('admin')} appearance="subtle" activeKey={currentPage}>
-          {[['/admin', 'sites'], ['/admin/settings', 'account']].map(([href, label]) => (
-            <Nav.Item key={href} as="a" href={href} eventKey={href} onClick={navigate}
-              aria-current={currentPage === href ? 'page' : undefined} aria-selected={undefined}>{t(label)}</Nav.Item>
-          ))}
-        </Nav>}>
+      {[['/admin', 'sites'], ['/admin/settings', 'account']].map(([href, label]) => (
+        <Nav.Item key={href} as="a" href={href} eventKey={href} onClick={navigate}
+          aria-current={currentPage === href ? 'page' : undefined} aria-selected={undefined}>{t(label)}</Nav.Item>
+      ))}
+    </Nav>}>
       <Button id="logout" appearance="subtle" disabled={logout.busy} onClick={() => logout.run(async () => {
         await request('/api/v1/logout', 'POST');
         deployment.dismiss();

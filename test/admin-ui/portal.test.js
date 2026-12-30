@@ -172,7 +172,7 @@ test('language menu supports keyboard navigation, selection and Escape with focu
   await keydown(button, 'ArrowDown');
   assert.equal(button.getAttribute('aria-expanded'), 'true');
   const menu = select('.preferences [role=menu]');
-  await new Promise(resolve => requestAnimationFrame(resolve));
+  await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
   assert.equal(document.activeElement, menu);
   await keydown(menu, 'ArrowDown');
   assert.equal(menu.getAttribute('aria-activedescendant'), select(languageOption('zh-hans')).id);
@@ -421,7 +421,7 @@ for (const first of ['authenticator', 'passkeys']) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const status = Promise.withResolvers();
     const keys = Promise.withResolvers();
-    mockApi(t, (path, method) => {
+    mockApi(t, path => {
       if (path === totp) return status.promise;
       if (path === passkeys) return keys.promise;
       return settingsResponses[path];

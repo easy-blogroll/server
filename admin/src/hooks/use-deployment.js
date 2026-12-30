@@ -25,7 +25,7 @@ export function useDeployment() {
 
   useEffect(() => {
     refresh();
-    return () => { revision.current++; };
+    return () => { revision.current += 1; };
   }, [refresh]);
 
   const available = !targets.loading && Boolean(targets.data?.length);

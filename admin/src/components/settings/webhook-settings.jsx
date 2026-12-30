@@ -70,30 +70,30 @@ export function WebhookSettings({ deployment }) {
         action.clearMessage();
         setAdding(true);
       }}>{t('addWebhook')}</Button></div>
-      {targets.error ? <WebhookLoadError error={targets.error} retry={() => refresh()} />
-        : !targets.data ? <SettingsPlaceholder rows={3} /> : <>
-          {!targets.data.length && <Message id="webhook-warning" type="warning" role="status">{t('noTargets')}</Message>}
-          {targets.data.length > 0 && <div className="webhook-list">{targets.data.map(target => <div key={target.id} className="setting-row">
-              <VStack flex={1} className="settings-item-name" spacing={0}>
-                <strong>{target.name}</strong>
-                <Text as="small" size="sm" muted>{target.hostname}</Text>
-              </VStack>
-              <Button id={'edit-webhook-' + target.id} appearance="ghost" disabled={action.busy}
-                onClick={() => { action.clearMessage(); setEditing(target); }}>{t('edit')}</Button>
-              <Button id={'remove-webhook-' + target.id} appearance="ghost" color="red" disabled={action.busy} onClick={() => {
-                action.clearMessage();
-                setRemoving(target);
-              }}>{t('remove')}</Button>
-            </div>)}</div>}
-        </>}
-      {(adding || editing) && <Modal open size="xs" onClose={action.busy ? undefined : () => { setAdding(false); setEditing(null); }}>
+    {targets.error ? <WebhookLoadError error={targets.error} retry={() => refresh()} />
+      : !targets.data ? <SettingsPlaceholder rows={3} /> : <>
+        {!targets.data.length && <Message id="webhook-warning" type="warning" role="status">{t('noTargets')}</Message>}
+        {targets.data.length > 0 && <div className="webhook-list">{targets.data.map(target => <div key={target.id} className="setting-row">
+          <VStack flex={1} className="settings-item-name" spacing={0}>
+            <strong>{target.name}</strong>
+            <Text as="small" size="sm" muted>{target.hostname}</Text>
+          </VStack>
+          <Button id={'edit-webhook-' + target.id} appearance="ghost" disabled={action.busy}
+            onClick={() => { action.clearMessage(); setEditing(target); }}>{t('edit')}</Button>
+          <Button id={'remove-webhook-' + target.id} appearance="ghost" color="red" disabled={action.busy} onClick={() => {
+            action.clearMessage();
+            setRemoving(target);
+          }}>{t('remove')}</Button>
+        </div>)}</div>}
+      </>}
+    {(adding || editing) && <Modal open size="xs" onClose={action.busy ? undefined : () => { setAdding(false); setEditing(null); }}>
       <Modal.Header><Modal.Title>{editing ? t('editWebhook') : t('addWebhook')}</Modal.Title></Modal.Header>
       <form key={editing?.id || 'new'} id="webhook-form" method="post" onSubmit={onForm(save)}>
         <Modal.Body>
-        <Field autoFocus id="webhook-name" name="name" label={t('webhookName')} defaultValue={editing?.name || ''} autoComplete="off" />
-        <Field id="webhook-url" name="url" label={t('webhookUrl')} type="url" required={!editing}
-          hint={editing ? t('keepUrl') : undefined} autoComplete="off" spellCheck={false} />
-        <Feedback message={action.message} nameLabel="webhookName" /></Modal.Body>
+          <Field autoFocus id="webhook-name" name="name" label={t('webhookName')} defaultValue={editing?.name || ''} autoComplete="off" />
+          <Field id="webhook-url" name="url" label={t('webhookUrl')} type="url" required={!editing}
+            hint={editing ? t('keepUrl') : undefined} autoComplete="off" spellCheck={false} />
+          <Feedback message={action.message} nameLabel="webhookName" /></Modal.Body>
         <Modal.Footer><Submit busy={action.busy} disabled={!targets.data}>{editing ? t('save') : t('addWebhook')}</Submit>
           <Button disabled={action.busy} onClick={() => { setAdding(false); setEditing(null); }}>{t('cancel')}</Button>
         </Modal.Footer>

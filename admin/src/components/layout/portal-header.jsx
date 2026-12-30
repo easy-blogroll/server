@@ -12,25 +12,25 @@ export function PortalHeader({ theme, onThemeChange, navigation, children }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage;
   return <header className="topbar"><HStack className="bar-inner" wrap>
-      <strong className="brand"><FontAwesomeIcon icon={faLink} />Easy Blogroll</strong>
-      {navigation}
-      <HStack className="preferences">
-        <Dropdown id="language" appearance="subtle" aria-label={t('language')} title={<FontAwesomeIcon icon={faLanguage} aria-hidden="true" />}
-          noCaret placement="bottomEnd" activeKey={language} onSelect={value => {
-            i18n.changeLanguage(value);
-            preference('language', value);
-          }}>
-          {Object.entries(languages).map(([value, name]) => <Dropdown.Item key={value} eventKey={value}
-            lang={value} aria-current={value === language || undefined} aria-checked={undefined}
-            icon={<FontAwesomeIcon icon={faCheck} aria-hidden="true" style={{ visibility: value === language ? 'visible' : 'hidden' }} />}>
-            {name}
-          </Dropdown.Item>)}
-        </Dropdown>
-        <Toggle id="theme" label={<VisuallyHidden>{t('darkMode')}</VisuallyHidden>} color="blue"
-          checked={theme === 'dark'} checkedChildren={<FontAwesomeIcon icon={solidFaMoon} aria-hidden="true" />}
-          unCheckedChildren={<FontAwesomeIcon icon={regularFaSun} aria-hidden="true" />}
-          onChange={checked => onThemeChange(checked ? 'dark' : 'light')} />
-        {children}
-      </HStack>
-    </HStack></header>;
+    <strong className="brand"><FontAwesomeIcon icon={faLink} />Easy Blogroll</strong>
+    {navigation}
+    <HStack className="preferences">
+      <Dropdown id="language" appearance="subtle" aria-label={t('language')} title={<FontAwesomeIcon icon={faLanguage} aria-hidden="true" />}
+        noCaret placement="bottomEnd" activeKey={language} onSelect={value => {
+          i18n.changeLanguage(value);
+          preference('language', value);
+        }}>
+        {Object.entries(languages).map(([value, name]) => <Dropdown.Item key={value} eventKey={value}
+          lang={value} aria-current={value === language || undefined} aria-checked={undefined}
+          icon={<FontAwesomeIcon icon={faCheck} aria-hidden="true" style={{ visibility: value === language ? 'visible' : 'hidden' }} />}>
+          {name}
+        </Dropdown.Item>)}
+      </Dropdown>
+      <Toggle id="theme" label={<VisuallyHidden>{t('darkMode')}</VisuallyHidden>} color="blue"
+        checked={theme === 'dark'} checkedChildren={<FontAwesomeIcon icon={solidFaMoon} aria-hidden="true" />}
+        unCheckedChildren={<FontAwesomeIcon icon={regularFaSun} aria-hidden="true" />}
+        onChange={checked => onThemeChange(checked ? 'dark' : 'light')} />
+      {children}
+    </HStack>
+  </HStack></header>;
 }

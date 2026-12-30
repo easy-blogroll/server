@@ -30,6 +30,6 @@ export function DeploymentToast({ deployment }) {
     {toast.kind !== 'success' && !loadError && <div className="deployment-options">
       {!retry && <Button id="dismiss-deploy" onClick={dismiss}>{t('deployLater')}</Button>}
       <Button id={retry ? 'retry-deploy' : 'confirm-deploy'} appearance="primary"
-      disabled={!available} loading={busy} onClick={() => deploy(retry)}>{retry ? t('retryAll') : t('deployNow')}</Button></div>}
+        disabled={!available} loading={busy} onClick={() => deploy(retry)}>{retry ? t('retryAll') : t('deployNow')}</Button></div>}
   </Notification>;
 }
