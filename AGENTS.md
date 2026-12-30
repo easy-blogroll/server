@@ -1,84 +1,44 @@
-# Repository Guidelines
+# Easy Blogroll server
 
-## Project overview
+Design for one administrator and one low-traffic blog. Visitors submit links, the owner moderates them and the next blog build publishes approved links.
 
-Easy Blogroll connects one blog to a self-hosted service managed by one administrator. The current plugin supports Hexo with NexT.
-Visitors submit links, the owner moderates them, and the next blog build publishes approved links alongside manual entries.
-Keep the design simple for this low-concurrency workload.
+## Where to look
 
-## Documentation and ownership
+- Update [APIS.md](APIS.md) with changes to requests, responses or side effects.
+- Keep [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) aligned with all schemas, migrations and readiness checks.
+- For admin changes, follow the [portal guide](admin/README.md) for React, RSuite, accessibility and localization.
+- For setup and deployment, check [README.md](README.md) and the [user guides](https://github.com/easy-blogroll/site/blob/master/zh/guide/getting-started.md).
+- Review [open tasks](TASKS.md) and update them when their status changes.
 
-- [APIS.md](APIS.md) defines HTTP behavior. Update it with any change to a request, response or side effect.
-- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) defines storage, migrations and readiness checks. Keep it aligned with all three schemas.
-- [README.md](README.md) and the [user guides](https://github.com/easy-blogroll/site/blob/master/zh/guide/getting-started.md) cover setup, deployment and operation.
-- Review [TASKS.md](TASKS.md) and update open tasks when their status changes.
+## Security and consistency
 
-## Architecture and business rules
+- Serve the portal and versioned APIs on one trusted origin for writes, cookies and Passkeys. Allow HTTP only on development loopback.
+  Trust forwarded headers only from explicitly trusted peers that overwrite them.
+- Require Turnstile for public submissions. Never fetch submitted site or favicon URLs.
+- Handle [owner imports](APIS.md#import-next-links) separately. Parse NexT blocks without executing templates.
+- Keep approval independent of deletion. Retain trash indefinitely until the owner explicitly purges it in the portal.
+- Make each moderation or import batch atomic. Independently committed maintenance operations must be retryable.
+- Check the current database build secret even on cache hits. Propagate key and published-list changes across instances.
+- Commit list changes before invalidating the cache, then offer deployment. Webhook failures must leave committed data intact.
+- Preserve session revocation and one-time recovery. Keep build and TOTP encryption keys separate and persistent across instances.
+  Protect backups containing both keys and encrypted TOTP seeds.
 
-### Server
+## Storage and releases
 
-- Serve the admin portal and versioned APIs together on one origin. Derive it from trusted request information for write checks, cookies and Passkeys.
-  Trust forwarded headers only from explicitly trusted peers that overwrite them. Allow HTTP only on development loopback addresses.
-- Verify public submissions with Turnstile. Never fetch submitted site or favicon URLs.
-- Keep owner imports separate from public submission rules. Parse NexT blocks without executing templates, preserve address spelling and optional fields, and skip exact duplicates including trashed addresses.
-- Treat approval and deletion independently. Restore by clearing the deletion timestamp only. Keep deleted links indefinitely until the owner explicitly deletes them permanently from the admin portal.
-- Make each moderation or import batch atomic. Independent maintenance operations may commit separately and must be safe to retry.
-- Validate the current database-backed build secret before serving the approved list, including cache hits. Key changes and published-list changes must take effect across instances.
-- When the approved list changes, commit first, invalidate the cache, then offer deployment. Webhook failure must leave committed changes intact. Retry all currently configured targets.
-- Preserve the single-admin model, session revocation and one-time recovery behavior. Keep build and TOTP encryption keys independent and persistent across instances.
-  Protect database backups because they include both the encryption key and encrypted TOTP seeds.
+- Update Drizzle schemas together, generate and review migrations, and test MySQL, PostgreSQL and D1 on schema changes.
+- On D1, read auth state and build keys from the primary. Guard read-dependent writes with SQL preconditions in atomic batches.
+- Share application code, admin assets and migrations across adapters in `docker/`, `vercel/` and `cloudflare/`.
+- Keep both [Cloudflare entry points](README.md#cloudflare-workers) and Wrangler configs aligned. Skip previews without a preview database ID. Never use production data for previews.
+- Stop publication on migration failure. Check readiness before serving traffic. After first release, support the previous running version during migrations.
 
-### Admin portal
+## Development and acceptance
 
-- Keep link management and settings as the two authenticated pages. Manage Webhooks in Settings.
-- Use focused React components and shared context where needed. Prefer RSuite controls and default themes. Keep custom CSS focused on layout.
-- Preserve keyboard access, accessible names, password-manager autofill and browser preferences for language and theme.
-- Use i18next and react-i18next with bundled catalogs. Update `en`, `zh-hans` and `zh-hant` together in the affected package.
-- Search by case-insensitive substring. Respect input method composition, ignore superseded responses and keep filters usable while loading.
-- Limit selection to the current page, clear it on filter or page changes and act only on eligible rows. Show the approval state of deleted links.
-- Load and retry settings sections independently. Keep unrelated actions available.
-- Report actual changed counts and localize structured errors near the affected controls. Keep short results separate from persistent deployment and retry prompts.
-  Distinguish a successful Webhook request from a completed deployment.
-
-### Storage and deployment
-
-- Use Drizzle. For schema changes update MySQL, PostgreSQL and D1 together, generate and review migrations, and test all three engines.
-- Guard D1 writes that depend on earlier reads with SQL preconditions in atomic batches. Read authentication state and build keys from the primary.
-- Share application code, admin assets and migrations. Keep platform adapters under `{docker,vercel,cloudflare}/`.
-- Preserve both Cloudflare entry points. The deployment button uses the repository root and its provisioned D1 binding.
-  Manual Workers Builds use `cloudflare` with `D1_DATABASE_ID`. Keep both Wrangler configurations aligned.
-- Skip preview publication without a preview ID. Never fall back to the production database for previews.
-- Stop publication on migration failure and check readiness before serving requests. After the first release, keep migrations compatible with the previous running version.
-
-## Subagents and handoff
-
-- The main agent owns planning, shared files, delegation, integration and user communication. Work within the requested scope.
-- Delegate independent server work and tests to `server_fullstack`.
-  Ask `reviewer` to check each milestone's diff and verification evidence read-only. Report locations, triggers, impact and unverified checks.
-- Specify editable files, dependencies, contracts and acceptance checks. Repeat this escalation rule in every assignment.
-  Resolve routine choices locally. For blockers or decisions outside scope, pause affected work and send the main agent evidence, options and a recommendation.
-  Continue independent work. Only the main agent asks the user about unresolved material requirements or authorization.
-- The main agent resolves routine contract questions, verifies acceptance, updates task status and proceeds within scope.
-
-## Development conventions
-
-- Follow `.editorconfig`. Use strict JavaScript, single quotes, semicolons, multiline trailing commas and a final newline.
-- Use kebab-case filenames, camelCase identifiers and SCREAMING_SNAKE_CASE constants. Prefer functional patterns and maintained libraries.
-- Group admin code under `admin/src/` by responsibility in `pages/`, `components/`, `context/`, `hooks/`, `api/` and `i18n/`.
-
-## Testing and verification
-
-From the repository root, run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm test`.
-
-- Use `node:test` and place focused regression cases in `test/<feature>/*.test.js`. Maintain at least 80% branch coverage.
-- Use jsdom for browser behavior. For public API changes, validate compatibility with the [NexT plugin](https://github.com/easy-blogroll/hexo-next-easy-blogroll).
-- For server changes, start the service with test configuration and exercise the affected behavior. Follow [Run tests](README.md#run-tests) for real database and Wrangler prerequisites. Report skipped checks.
-- Verify migration, startup and release changes on the affected engines and deployment targets, including failure and retry paths.
-
-## Commits and pull requests
-
-- Each implementation subagent creates one focused local semantic commit per assignment after acceptance, tests and smoke checks pass with only the intended changes and committed dependencies.
-  Include all required runtime files. If a dependency or check is pending, report the blocker and keep the task open until resolved.
-- The main agent coordinates staging and commits one agent at a time. Preserve existing staged changes and other contributors' work.
-  Check the staged diff before committing and report the commit SHA, changed files, verification results and remaining issues.
-- Explain behavior changes, checks and related issues in pull requests. Include screenshots for visible admin changes.
+- Prefer functional patterns. Reserve SCREAMING_SNAKE_CASE for named constants.
+- Delegate independent implementation to `server_fullstack` and milestone reviews to read-only `reviewer`.
+- Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm build` and `pnpm test:coverage`. See [test prerequisites](README.md#run-tests) for real databases and Wrangler.
+- Add focused `node:test` regressions in `test/<feature>/*.test.js`.
+- Exercise affected behavior on a test server. Check public API changes against the [NexT plugin](https://github.com/easy-blogroll/hexo-next-easy-blogroll).
+- Test migration, startup and release changes on affected engines and targets, including failure and retry paths.
+- Coordinate staging through the main agent. Make semantic commits only after checks pass and dependencies are committed.
+  Include required runtime files. Report commit IDs and changed files. Keep blocked tasks open.
+- In PRs describe behavior changes, checks and related issues. Include screenshots for visible portal changes.

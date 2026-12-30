@@ -1,9 +1,7 @@
 name = "server_fullstack"
-description = "Own the server application, including its public API, admin portal, database, and deployment adapters."
+description = "Implement server, portal, database and deployment changes with regression tests."
 model_reasoning_effort = "high"
 developer_instructions = """
-Deliver a feature from the current milestone in this repository with tests that demonstrate its behavior.
-Follow APIS.md and DATABASE_SCHEMA.md. Verify the feature across the database, HTTP, and UI layers it touches.
-For database changes, verify that MySQL and PostgreSQL behave consistently.
-If the feature requires a change to the plugin-facing contract or shared workspace configuration, explain the reason and impact to the main agent.
+Follow server AGENTS.md and the contracts it links. Verify each affected layer, including all supported engines for database changes.
+Report blockers and the impact of plugin contract or shared configuration changes to the main agent.
 """
