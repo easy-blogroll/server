@@ -172,14 +172,17 @@ test('rejects unsupported, ambiguous and incomplete database configuration befor
   ]) assert.throws(() => databaseConfig(env));
 });
 
-test('Neon channel_binding requires verified TLS even without sslmode', () => {
-  for (const params of ['sslmode=require&channel_binding=require', 'channel_binding=require', 'channel_binding=require&sslmode=verify-full']) {
-    const config = databaseConfig({ DATABASE_URL: 'postgresql://owner@db/app?schema=blogroll-test&' + params });
-    assert.equal(config.schemaName, 'blogroll-test');
-    assert.deepEqual(config.options, {
-      host: 'db', user: 'owner', database: 'app', ssl: { rejectUnauthorized: true }, enableChannelBinding: true,
+test('PostgreSQL passes channel_binding through without choosing a binding policy', () => {
+  const base = 'postgresql://owner@db/app?schema=links';
+  for (const mode of ['require', 'prefer', 'disable', '', 'future']) {
+    const { options, schemaName } = databaseConfig({ DATABASE_URL: base + '&sslmode=require&channel_binding=' + mode });
+    assert.equal(schemaName, 'links');
+    assert.deepEqual(options, {
+      host: 'db', database: 'app', user: 'owner', ssl: { rejectUnauthorized: true }, channel_binding: mode,
     });
   }
+  assert.equal(databaseConfig({ DATABASE_URL: base + '&channel_binding=require' }).options.ssl, undefined);
+  assert.equal(Object.hasOwn(databaseConfig({ DATABASE_URL: base }).options, 'channel_binding'), false);
 });
 
 test('unknown URL parameters warn safely and do not stop parsing on either engine', t => {
@@ -200,7 +203,7 @@ test('unknown URL parameters warn safely and do not stop parsing on either engin
 test('invalid or unsupported security and engine options identify the parameter without exposing values', () => {
   for (const engine of ['postgres', 'mysql']) {
     for (const option of [
-      'sslmode=secret', 'channel_binding=prefer', 'channel_binding=disable', 'channel_binding=',
+      'sslmode=secret',
       'allowPublicKeyRetrieval=true', 'sslrootcert=secret', 'ssl=false', 'rejectUnauthorized=false',
       'tlsVersion=secret', 'require_auth=secret', 'gssencmode=secret', 'enableChannelBinding=false',
       'enableCleartextPlugin=secret', 'authSwitchHandler=secret', 'insecureAuth=secret', 'passwordSha1=secret',

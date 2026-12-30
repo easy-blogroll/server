@@ -56,9 +56,11 @@ export function databaseConfig(env) {
         schemaName = value;
         continue;
       }
-      if (name === 'channel_binding' && engine === 'postgres' && value === 'require') {
-        options.enableChannelBinding = true;
-      } else if (name !== 'sslmode' || !['require', 'verify-full'].includes(value)) {
+      if (engine === 'postgres' && name === 'channel_binding') {
+        options[name] = value;
+        continue;
+      }
+      if (name !== 'sslmode' || !['require', 'verify-full'].includes(value)) {
         if (name === 'schema' || isSecurityOption(name)) {
           throw new Error(`Unsupported database URL option: ${optionLabel(name)}`);
         }

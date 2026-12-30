@@ -26,7 +26,7 @@ Use a direct `DATABASE_URL` or the individual connection variables for one engin
 
 PostgreSQL schema names must match `^[a-z_][a-z0-9_-]{0,62}$`. Names starting with `pg_` and the name `information_schema` are reserved.
 
-For Neon, keep the TLS and channel binding parameters in the direct connection URL. For example, `postgresql://user:password@host/database?schema=blogroll-test&sslmode=require&channel_binding=require` selects the schema `blogroll-test`. The server requires verified TLS and SCRAM-SHA-256-PLUS when `channel_binding=require` is set. If the endpoint cannot provide channel binding, the connection fails.
+For Neon, use a direct URL such as `postgresql://user:password@host/database?schema=blogroll-test&sslmode=verify-full&channel_binding=require`. Easy Blogroll handles `schema` separately and passes `channel_binding` unchanged to `pg`. The current driver does not enforce channel binding through this parameter.
 
 The server warns and skips unknown ordinary URL options. Warnings identify the option without logging its value. Invalid settings and unsupported security options stop startup.
 
