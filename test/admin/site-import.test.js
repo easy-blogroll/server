@@ -163,7 +163,7 @@ test('D1 rechecks which exact URLs exist when a concurrent change preserves the 
       const orm = Object.create(connection.orm);
       orm.batch = async queries => {
         if (++batches === 1) {
-          // Between the pre-read and commit, cleanup removes A and a public submission claims B.
+          // Between the pre-read and commit, a concurrent write removes A and a public submission claims B.
           await database.query("DELETE FROM sites WHERE site_url = '/A'");
           await database.query("INSERT INTO sites (site_name, site_url, site_description, favicon_url) VALUES ('Visitor', '/B', '', '')");
         }

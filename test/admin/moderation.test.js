@@ -113,9 +113,10 @@ for (const type of ['MYSQL', 'PG']) {
       await operation('PATCH', 'site/restore/4', undefined, [1, false]);
       assert.deepEqual((await sites('?status=pending')).items.map(s => s.id), [4]);
       assert.equal(await rev(), 3n);
-      const cutoff = new Date(now - 100 * 86400000);
-      await db.query('UPDATE sites SET deleted_at = ? WHERE id = 3', [cutoff]);
-      await save('Just in time', 'Ok', 'timely', false, new Date(cutoff.getTime() + 1));
+      const deletedAt = new Date(now - 100 * 86400000);
+      await db.query('UPDATE sites SET deleted_at = ? WHERE id = 3', [deletedAt]);
+      await save('Archived', 'Ok', 'archived', false, deletedAt);
+      await service.maintain();
       assert.deepEqual((await sites('?status=deleted')).items.map(s => s.id), [5, 3]);
       await error('POST', 'site/purge', { ids: [3, 4] }, 409, 'SITE_NOT_DELETED');
       await error('POST', 'site/purge', { ids: [3, 999] }, 404, 'NOT_FOUND');

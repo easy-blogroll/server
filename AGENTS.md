@@ -21,7 +21,7 @@ Keep the design simple for this low-concurrency workload.
   Trust forwarded headers only from explicitly trusted peers that overwrite them. Allow HTTP only on development loopback addresses.
 - Verify public submissions with Turnstile. Never fetch submitted site or favicon URLs.
 - Keep owner imports separate from public submission rules. Parse NexT blocks without executing templates, preserve address spelling and optional fields, and skip exact duplicates including trashed addresses.
-- Treat approval and deletion independently. Restore by clearing the deletion timestamp only. Permanently remove deleted records after 30 days.
+- Treat approval and deletion independently. Restore by clearing the deletion timestamp only. Keep deleted links indefinitely until the owner explicitly deletes them permanently from the admin portal.
 - Make each moderation or import batch atomic. Independent maintenance operations may commit separately and must be safe to retry.
 - Validate the current database-backed build secret before serving the approved list, including cache hits. Key changes and published-list changes must take effect across instances.
 - When the approved list changes, commit first, invalidate the cache, then offer deployment. Webhook failure must leave committed changes intact. Retry all currently configured targets.

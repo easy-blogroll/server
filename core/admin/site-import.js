@@ -27,7 +27,7 @@ async function insertD1(ctx, records) {
   const existing = new Set(rows.map(row => row.url));
   const fresh = records.filter(record => !existing.has(record.siteUrl));
   const inserted = new Set(fresh.map(record => record.siteUrl));
-  // Public submissions and cleanup run outside the admin revision protocol.
+  // Public submissions run outside the admin revision protocol.
   // Verify both halves of the snapshot before the batch writes or reports a skip.
   if (existing.size) guard(ctx, sql`(SELECT count(*) FROM ${sites} WHERE ${membership([...existing])}) = ${existing.size}`);
   if (fresh.length) guard(ctx, sql`NOT EXISTS (SELECT 1 FROM ${sites} WHERE ${membership([...inserted])})`);
