@@ -127,7 +127,7 @@ Migration initializes the fixed administrator ID and random user handle once. A 
 
 ## `admin_credential_state`
 
-This table holds one optional row. PostgreSQL includes it in the baseline migration. MySQL and D1 create it in the second migration. Its primary key `admin_id` references `admins.id` with cascading deletion. The 32-byte `marker` is derived from the runtime password and the installation's random WebAuthn handle using three sequential PBKDF2-SHA512 passes of 100,000 iterations each. Protect it as password verification data. Login checks the runtime secret directly.
+This table holds one optional row. All three baselines include it. Its primary key `admin_id` references `admins.id` with cascading deletion. The 32-byte `marker` is derived from the runtime password and the installation's random WebAuthn handle using three sequential PBKDF2-SHA512 passes of 100,000 iterations each. Protect it as password verification data. Login checks the runtime secret directly.
 
 When an instance initializes with a changed or removed password, it clears all sessions and pending authentication flows and replaces or deletes the marker in one transaction. A later rollback cannot revive those deleted sessions. Existing instances check their marker before granting access. Retire older deployments before switching passwords so a cold start with stale configuration cannot change the marker back. Keep the same secret on all instances sharing a database.
 
@@ -243,9 +243,9 @@ pnpm exec drizzle-kit generate --config=drizzle.d1.config.js
 1. Resolve the dialect and connection details from the connection string or database-prefixed environment variables.
    Fail startup when supplied values conflict or identify different engines.
    Open the selected adapter and use a pool where the runtime supports it.
-2. Run `db:migrate` over a direct database connection. Start with an empty MySQL database or an empty PostgreSQL schema. This release supports fresh installations only. Migration rejects legacy project tables in the target and leaves them intact.
-3. Apply committed migrations in order and record each in `__drizzle_migrations`. MySQL serializes migrations with a database-level lock. MySQL DDL can commit implicitly. A resumed migration verifies previously created objects before continuing, and a conflicting definition stops the migration. Before serving requests, the application checks the migration ledger and the singleton settings, administrator and installation rows.
-   [MySQL implicit commits](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html)
+2. Run `db:migrate` over a direct connection. A new installation can share a database or schema with unrelated tables. Reserve project table names and the migration ledger. An empty ledger with no project tables is safe to retry. Legacy project tables, an incompatible ledger or a partial installation stop migration. The consolidated MySQL and D1 baselines have no automatic upgrade path from earlier development builds.
+3. Under the migration lock, compare the ledger with the bundled migrations and validate existing tables against the Drizzle snapshot for the installed version before applying any upgrade. Verify the result before serving traffic. Only a fresh installation creates the three singleton rows. If any or all are missing on an existing installation, check the target, restore a consistent backup or initialize a new database or schema. The service never drops or repairs existing tables.
+   The checks cover table and column names, types, explicit collations, nullability and primary keys. MySQL and PostgreSQL also check required unique, foreign key and check constraint names. D1 checks the table, name, uniqueness and columns of required indexes. These checks do not compare every default, index definition or constraint expression.
 4. Run session and flow expiry cleanup independently of schema migration.
    Docker and local Node apply migrations by default. Vercel uses `DATABASE_URL` for production migrations and at runtime.
 
@@ -261,11 +261,11 @@ A session advisory lock keyed by database and schema serializes migrations for t
 
 Migration requires the recorded timestamps and hashes to match a prefix of the bundled migrations. Startup checks schema access, readable tables, the required ledger timestamps and hashes, and the three singleton rows in the selected schema. Startup accepts additional later migrations so a previous release can continue serving during rollout.
 
-### Maintaining PostgreSQL migrations
+### Maintaining SQL migrations
 
 After running Drizzle Kit above, review each new SQL file. Remove fixed schema qualifiers, including any generated `"public".` prefix in foreign keys. For example, use `REFERENCES "admins"("id")`. Leave schema creation and `search_path` selection to the runner.
 
-For each new journal tag, add the lowercase SHA-256 digest of the final SQL file to [hashes.json](drizzle/postgres/hashes.json) under that tag. Run these checks from the repository root, replacing the example filename with the new migration. Set `TEST_PG_URL` to include live database checks.
+Register the generated snapshot for each version in [readiness.js](core/database/readiness.js) or update the [D1 snapshot import](core/database/d1-adapter.js). For MySQL and PostgreSQL, add each new journal tag and the lowercase SHA-256 digest of its final SQL file to the corresponding [MySQL](drizzle/mysql/hashes.json) or [PostgreSQL](drizzle/postgres/hashes.json) hash map. Run these checks from the repository root, replacing the example filename with the new migration. Set `TEST_PG_URL` to include live database checks.
 
 ```sh
 shasum -a 256 drizzle/postgres/0000_baseline.sql
@@ -276,10 +276,10 @@ Commit the SQL, journal, snapshot and hashes together. Keep released migrations 
 
 ### Cloudflare D1
 
-Start from an empty D1 database. Wrangler applies the committed migrations and records them in `d1_migrations`. The baseline inserts the singleton settings and administrator, generates a random WebAuthn handle and creates independent installation keys in the database. Repeating migration does not replace those keys. The Worker checks the migration history and required singleton rows before handling application traffic. Production and preview use separate databases.
+Choose a D1 database without project tables or migration history. Wrangler applies the committed migrations and records them in `d1_migrations`. The baseline inserts the singleton settings and administrator, generates a random WebAuthn handle and creates independent installation keys in the database. Repeating migration does not replace those keys. The release script checks migration history, structure and singleton rows before upload. The Worker repeats these checks before serving traffic. Production and preview use separate databases.
 
 D1 reads from the original binding to observe current credentials and build keys on the primary. Dependent writes use atomic batches. D1's `settings.admin_revision` detects concurrent admin changes, and a checked write to `d1_assert` aborts the batch if a precondition fails. When the predicate holds, the guard inserts no row. Moderation passes the complete list of IDs through SQLite `json_each`, so the number of IDs is independent of the bound-variable limit.
 
-### MySQL migration recovery
+### MySQL migration failures
 
-For MySQL, keep a new table's full definition in its resumable `CREATE TABLE IF NOT EXISTS` statement, including its constraints and indexes. Put later changes to that table in a separate migration. For changes to an existing table, check the exact resulting definition before skipping a completed step. Test retry after an interruption for each new DDL migration.
+MySQL serializes migrations with a database-level lock. [DDL can commit implicitly](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html). Use plain `CREATE TABLE` for project tables. If an interrupted migration leaves partially created tables, the service stops. Restore the backup taken before migration or initialize a new database. Keep unrelated tables intact.

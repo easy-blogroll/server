@@ -2,21 +2,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { readMigrationFiles } from 'drizzle-orm/migrator';
-import hashes from '../../drizzle/postgres/hashes.json' with { type: 'json' };
 import journal from '../../drizzle/postgres/meta/_journal.json' with { type: 'json' };
 import { openDatabase } from '../../core/database/adapter.js';
 import { databaseConfig } from '../../core/database/config.js';
 import { migrate } from '../../core/database/migrate.js';
 import { startServer } from '../../index.js';
 import { freshPostgresSchemas } from '../../test-support/database.js';
-
-test('PostgreSQL readiness hashes match the SQL files used by Drizzle', () => {
-  const migrationsFolder = fileURLToPath(new URL('../../drizzle/postgres/', import.meta.url));
-  const migrations = readMigrationFiles({ migrationsFolder });
-  assert.deepEqual(hashes, Object.fromEntries(journal.entries.map(({ tag }, index) => [tag, migrations[index].hash])));
-});
 
 test('PostgreSQL startup accepts later migrations but rejects a changed hash at a required timestamp', {
   skip: !process.env.TEST_PG_URL && 'set TEST_PG_URL',

@@ -1,9 +1,52 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "61908a52-d361-4c51-8ba7-b3f36a0319bd",
+  "id": "468c7fae-8ca9-4804-a735-c007cb3d02c9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "admin_credential_state": {
+      "name": "admin_credential_state",
+      "columns": {
+        "admin_id": {
+          "name": "admin_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "marker": {
+          "name": "marker",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "admin_credential_state_admin_id_admins_id_fk": {
+          "name": "admin_credential_state_admin_id_admins_id_fk",
+          "tableFrom": "admin_credential_state",
+          "tableTo": "admins",
+          "columnsFrom": [
+            "admin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "admin_credential_marker_check": {
+          "name": "admin_credential_marker_check",
+          "value": "typeof(\"admin_credential_state\".\"marker\") = 'blob' AND length(\"admin_credential_state\".\"marker\") = 32"
+        }
+      }
+    },
     "admin_sessions": {
       "name": "admin_sessions",
       "columns": {

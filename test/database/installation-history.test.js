@@ -2,12 +2,26 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+import mysqlHashes from '../../drizzle/mysql/hashes.json' with { type: 'json' };
+import postgresHashes from '../../drizzle/postgres/hashes.json' with { type: 'json' };
+import mysqlJournal from '../../drizzle/mysql/meta/_journal.json' with { type: 'json' };
+import postgresJournal from '../../drizzle/postgres/meta/_journal.json' with { type: 'json' };
 import { openDatabase } from '../../core/database/adapter.js';
 import { databaseConfig } from '../../core/database/config.js';
 import { migrate } from '../../core/database/migrate.js';
 import { assertDatabaseReady, ledgerName, migrationHistory } from '../../core/database/readiness.js';
 import { startServer } from '../../index.js';
 import { freshDatabase, freshPostgresSchemas } from '../../test-support/database.js';
+
+for (const [dialect, journal, hashes] of [['mysql', mysqlJournal, mysqlHashes], ['postgres', postgresJournal, postgresHashes]]) {
+  test(`${dialect} readiness hashes match the SQL files used by Drizzle`, () => {
+    const migrationsFolder = fileURLToPath(new URL(`../../drizzle/${dialect}/`, import.meta.url));
+    const migrations = readMigrationFiles({ migrationsFolder });
+    assert.deepEqual(hashes, Object.fromEntries(journal.entries.map(({ tag }, index) => [tag, migrations[index].hash])));
+  });
+}
 
 for (const type of ['MYSQL', 'PG']) {
   const source = process.env[`TEST_${type}_URL`];

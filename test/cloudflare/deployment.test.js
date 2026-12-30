@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,15 @@ const args = process.argv.slice(2);
 const configPath = args.includes('--config') ? args[args.indexOf('--config') + 1] : null;
 const config = configPath ? JSON.parse(readFileSync(configPath, 'utf8')) : null;
 appendFileSync(process.env.BLOGROLL_WRANGLER_LOG, JSON.stringify({ args, configPath, config, cwd: process.cwd() }) + '\\n');
-if (args[0] === 'd1') process.exitCode = Number(process.env.BLOGROLL_WRANGLER_MIGRATION_STATUS || 0);
+if (args[1] === 'execute') {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(process.env.TEST_D1_SQL, 'utf8'));
+  db.exec("CREATE TABLE d1_migrations(id INTEGER, name TEXT); INSERT INTO d1_migrations VALUES(1, '0000_baseline.sql')");
+  if (process.env.TEST_D1_DAMAGED) db.exec('DELETE FROM admins');
+  console.log(JSON.stringify(args[args.indexOf('--command') + 1].split('; ').map(sql => ({ results: db.prepare(sql).all() }))));
+}
+if (args[1] === 'migrations') process.exitCode = Number(process.env.BLOGROLL_WRANGLER_MIGRATION_STATUS || 0);
 `, { mode: 0o755 });
 
   const env = { ...process.env };
@@ -53,6 +61,7 @@ if (args[0] === 'd1') process.exitCode = Number(process.env.BLOGROLL_WRANGLER_MI
       ...env,
       PATH: [stubDir, env.PATH].join(delimiter),
       BLOGROLL_WRANGLER_LOG: logPath,
+      TEST_D1_SQL: join(repository, 'drizzle/d1/0000_baseline.sql'),
       ...variables,
     },
     encoding: 'utf8',
@@ -70,6 +79,7 @@ function rootCheckout(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const releaseDirectory = join(root, 'cloudflare');
   mkdirSync(releaseDirectory, { recursive: true });
+  symlinkSync(join(repository, 'core'), join(root, 'core'), 'dir');
   for (const file of ['release.js', 'wrangler.json', 'package.json']) {
     copyFileSync(join(wrapper, file), join(releaseDirectory, file));
   }
@@ -127,8 +137,10 @@ test('the Workers Builds deploy command requires a D1 database ID before calling
 test('the Workers Builds deploy command migrates the production D1 database before uploading', (t) => {
   const result = run(t, 'deploy', { D1_DATABASE_ID: productionId }, '--message', 'Test release');
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.calls.length, 2);
-  const [migration, upload] = result.calls;
+  assert.equal(result.calls.length, 3);
+  const [migration, check, upload] = result.calls;
+  assert.deepEqual(check.args.slice(0, 5), ['d1', 'execute', 'DB', '--remote', '--json']);
+  assert.deepEqual(check.config, migration.config);
   assert.deepEqual(migration.args, ['d1', 'migrations', 'apply', 'DB', '--remote', '--force', '--config', migration.configPath]);
   assert.deepEqual(migration.config.d1_databases, [productionBinding]);
   assert.deepEqual(upload.args, ['deploy', '--config', upload.configPath, '--message', 'Test release']);
@@ -146,11 +158,28 @@ test('a standalone dry run and command help do not apply migrations', (t) => {
   const dryRun = run(t, 'deploy', env, '--dry-run');
   assert.equal(dryRun.status, 0, dryRun.stderr);
   assert.equal(dryRun.calls.length, 1);
-  assert.deepEqual(dryRun.calls[0].args, ['deploy', '--config', dryRun.calls[0].configPath, '--dry-run']);
+  assert.deepEqual(dryRun.calls[0].args, ['deploy', '--dry-run', '--config', dryRun.calls[0].configPath]);
 
-  const deploy = run(t, 'deploy', env, '--dry-run', '--no-dry-run');
-  assert.equal(deploy.status, 7, deploy.stderr);
-  assert.deepEqual(deploy.calls.map(({ args }) => args[0]), ['d1']);
+  const output = run(t, 'deploy', env, '--outdir', 'dist', '--dry-run');
+  assert.equal(output.status, 0, output.stderr);
+  assert.deepEqual(output.calls.map(call => call.args[0]), ['deploy']);
+  assert.deepEqual(output.calls[0].args, ['deploy', '--dry-run', '--config', output.calls[0].configPath, '--outdir', 'dist']);
+  const terminated = run(t, 'deploy', env, '--dry-run', '--');
+  assert.equal(terminated.status, 0);
+  assert.deepEqual(terminated.calls[0].args.slice(0, 2), ['deploy', '--dry-run']);
+
+  const conflict = run(t, 'deploy', env, '--dry-run', '--no-dry-run');
+  assert.equal(conflict.status, 1);
+  assert.deepEqual(conflict.calls, []);
+});
+
+test('an incomplete D1 installation stops both releases even when Wrangler has no pending migrations', t => {
+  for (const mode of ['deploy', 'preview']) {
+    const result = run(t, mode, { D1_DATABASE_ID: productionId, D1_PREVIEW_DATABASE_ID: previewId, TEST_D1_DAMAGED: '1' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /installation is incomplete/);
+    assert.deepEqual(result.calls.map(call => call.args[1]), ['migrations', 'execute']);
+  }
 });
 
 test('the Workers Builds preview command skips uploads and migrations when no preview database is configured', (t) => {
@@ -166,8 +195,10 @@ test('the Workers Builds preview command skips uploads and migrations when no pr
 test('the Workers Builds preview command migrates and uploads using only the preview D1 database', (t) => {
   const result = run(t, 'preview', { D1_DATABASE_ID: productionId, D1_PREVIEW_DATABASE_ID: previewId });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.calls.length, 2);
-  const [migration, upload] = result.calls;
+  assert.equal(result.calls.length, 3);
+  const [migration, check, upload] = result.calls;
+  assert.deepEqual(check.args.slice(0, 5), ['d1', 'execute', 'DB', '--remote', '--json']);
+  assert.deepEqual(check.config, migration.config);
   assert.deepEqual(migration.args, ['d1', 'migrations', 'apply', 'DB', '--remote', '--force', '--config', migration.configPath]);
   assert.deepEqual(migration.config.d1_databases, [previewBinding]);
   assert.equal(migration.config.previews, undefined);
@@ -214,8 +245,10 @@ test('the repository-root deploy uses the D1 binding Cloudflare provisions and p
   const checkout = rootCheckout(t);
   const result = checkout.run('deploy', {});
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.calls.length, 2);
-  const [migration, upload] = result.calls;
+  assert.equal(result.calls.length, 3);
+  const [migration, check, upload] = result.calls;
+  assert.deepEqual(check.args.slice(0, 5), ['d1', 'execute', 'DB', '--remote', '--json']);
+  assert.deepEqual(check.config, migration.config);
   assert.deepEqual(migration.args, ['d1', 'migrations', 'apply', 'DB', '--remote', '--force', '--config', migration.configPath]);
   assert.deepEqual(upload.args, ['deploy', '--config', upload.configPath]);
   assert.deepEqual(migration.config.d1_databases, checkout.config.d1_databases);
@@ -236,7 +269,7 @@ test('the repository-root deploy validates explicit overrides before falling bac
   const checkout = rootCheckout(t);
   const result = checkout.run('deploy', { D1_DATABASE_ID: ` ${previewId.toUpperCase()} ` });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.calls.length, 2);
+  assert.equal(result.calls.length, 3);
   for (const call of result.calls) {
     assert.deepEqual(call.config.d1_databases, [{ ...checkout.config.d1_databases[0], database_id: previewId }]);
   }
@@ -284,8 +317,10 @@ test('the repository-root preview skips without an ID and rejects the provisione
 
   const result = checkout.run('preview', { D1_PREVIEW_DATABASE_ID: previewId });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.calls.length, 2);
-  const [migration, upload] = result.calls;
+  assert.equal(result.calls.length, 3);
+  const [migration, check, upload] = result.calls;
+  assert.deepEqual(check.args.slice(0, 5), ['d1', 'execute', 'DB', '--remote', '--json']);
+  assert.deepEqual(check.config, migration.config);
   assert.deepEqual(migration.args, ['d1', 'migrations', 'apply', 'DB', '--remote', '--force', '--config', migration.configPath]);
   assert.equal(migration.config.d1_databases[0].database_id, previewId);
   assert.equal(migration.config.previews, undefined);

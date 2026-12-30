@@ -1,11 +1,8 @@
 'use strict';
 
-import { getTableName } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
-import journal from '../../drizzle/d1/meta/_journal.json' with { type: 'json' };
+import { readinessQueries, checkD1Installation } from './d1-readiness.js';
 import * as schema from './d1-schema.js';
-
-const retry = 'Apply the D1 migrations with Wrangler before starting the Worker.';
 
 export function openD1Database(binding) {
   // D1 directs calls made on the original binding to the primary, including
@@ -26,18 +23,6 @@ export function openD1Database(binding) {
 }
 
 export async function assertD1Ready(database) {
-  const tables = await database.query("SELECT name FROM sqlite_schema WHERE type = 'table'");
-  const names = new Set(tables.map(({ name }) => name));
-  if (!names.has('d1_migrations')) throw new Error(`D1 migration ledger is missing. ${retry}`);
-  const history = await database.query('SELECT name FROM d1_migrations ORDER BY id');
-  if (!journal.entries.every(({ tag }, index) => history[index]?.name === `${tag}.sql`)) {
-    throw new Error(`D1 migration history is incomplete. ${retry}`);
-  }
-  for (const table of Object.values(schema).map(getTableName)) {
-    if (!names.has(table)) throw new Error(`Required D1 table ${table} is missing. ${retry}`);
-  }
-  const [row] = await database.query(`SELECT EXISTS(SELECT 1 FROM settings WHERE id = 1)
-    AND EXISTS(SELECT 1 FROM admins WHERE id = 1)
-    AND EXISTS(SELECT 1 FROM installation_secrets WHERE id = 1) AS ready`);
-  if (!row.ready) throw new Error('D1 installation is incomplete. Restore settings, admins and installation_secrets from the same backup.');
+  const results = await database.binding.batch(readinessQueries.map(query => database.binding.prepare(query)));
+  checkD1Installation(results.map(result => result.results));
 }

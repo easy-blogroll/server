@@ -5,15 +5,8 @@
     {
       "idx": 0,
       "version": "5",
-      "when": 1797327249290,
-      "tag": "0000_admin_portal",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "5",
       "when": 1797343267023,
-      "tag": "0001_credential_state",
+      "tag": "0000_baseline",
       "breakpoints": true
     }
   ]

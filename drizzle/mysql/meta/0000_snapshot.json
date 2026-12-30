@@ -1,9 +1,59 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "94a8d541-5a05-4c97-ad72-826c7eb9a9ee",
+  "id": "adc7e717-ca91-4f70-9c8d-fad9f1efbf76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "admin_credential_state": {
+      "name": "admin_credential_state",
+      "columns": {
+        "admin_id": {
+          "name": "admin_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "marker": {
+          "name": "marker",
+          "type": "varbinary(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "admin_credential_state_admin_id_admins_id_fk": {
+          "name": "admin_credential_state_admin_id_admins_id_fk",
+          "tableFrom": "admin_credential_state",
+          "tableTo": "admins",
+          "columnsFrom": [
+            "admin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "admin_credential_state_admin_id": {
+          "name": "admin_credential_state_admin_id",
+          "columns": [
+            "admin_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "admin_credential_marker_check": {
+          "name": "admin_credential_marker_check",
+          "value": "octet_length(`marker`) = 32"
+        }
+      }
+    },
     "admin_sessions": {
       "name": "admin_sessions",
       "columns": {

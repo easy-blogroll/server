@@ -20,7 +20,7 @@ for (const type of ['MYSQL', 'PG']) {
       await assert.rejects(assertDatabaseReady(db), /Database migrations are missing/);
       await db.query('CREATE TABLE sites (legacy integer)');
       await db.query('INSERT INTO sites VALUES (1)');
-      await assert.rejects(migrate(db), /Use an empty database/);
+      await assert.rejects(migrate(db), /reinitialize/);
       assert.deepEqual(await db.query('SELECT legacy FROM sites'), [{ legacy: 1 }]);
       assert.equal(hasMigrationLedger(db, await listTables(db)), false);
       await db.query('DROP TABLE sites');
@@ -36,7 +36,7 @@ for (const type of ['MYSQL', 'PG']) {
         assert.equal(response.status, 404);
         assert.equal((await response.json()).error.code, 'NOT_FOUND');
         history = await migrationHistory(db);
-        assert.equal(history.length, type === 'PG' ? 1 : 2);
+        assert.equal(history.length, 1);
         assert.match(history[0].hash, /^[a-f0-9]{64}$/);
 
         const save = (site, favicon = site) => db.query(
@@ -89,7 +89,7 @@ for (const type of ['MYSQL', 'PG']) {
       await db.query('DELETE FROM admins');
       assert.deepEqual(await db.query('SELECT admin_id FROM admin_sessions'), []);
       await assert.rejects(assertDatabaseReady(db), /installation is incomplete/);
-      await assert.rejects(migrate(db), /Installation data is missing/);
+      await assert.rejects(migrate(db), /installation is incomplete/);
       await db.query('DROP TABLE webhooks');
       await assert.rejects(assertDatabaseReady(db), /webhooks/);
     } finally {
@@ -106,56 +106,56 @@ test('concurrent MySQL migrations leave pooled connections available for DDL', {
   try {
     // Eight cold starts share a pool of five connections.
     await Promise.all(Array.from({ length: 8 }, () => migrate(db)));
-    assert.equal((await migrationHistory(db)).length, 2);
+    assert.equal((await migrationHistory(db)).length, 1);
   } finally {
     await db.close();
   }
 });
 
-test('MySQL retries after interrupted DDL and leaves the ledger empty on schema conflict', {
+for (const type of ['MYSQL', 'PG']) {
+  const source = process.env[`TEST_${type}_URL`];
+  test(`${type} preserves unrelated tables and never repairs damaged installations`, { skip: !source }, async t => {
+    const { env } = await freshDatabase(t, source);
+    const db = openDatabase(databaseConfig(env));
+    try {
+      await db.query('CREATE TABLE unrelated (value integer)');
+      await db.query('INSERT INTO unrelated VALUES (42)');
+      await migrate(db);
+      assert.deepEqual(await db.query('SELECT value FROM unrelated'), [{ value: 42 }]);
+      await db.query('ALTER TABLE webhooks ADD COLUMN unexpected int');
+      await assert.rejects(migrate(db), /Unexpected columns in webhooks/);
+      await assert.rejects(assertDatabaseReady(db), /Unexpected columns in webhooks/);
+      await db.query('ALTER TABLE webhooks DROP COLUMN unexpected');
+      await db.query('ALTER TABLE webhooks RENAME COLUMN url TO old_url');
+      await assert.rejects(migrate(db), /Unexpected schema for webhooks.url/);
+      await db.query('ALTER TABLE webhooks RENAME COLUMN old_url TO url');
+      for (const table of ['admins', 'settings', 'installation_secrets']) await db.query('DELETE FROM ' + table);
+      await assert.rejects(migrate(db), /installation is incomplete/);
+      assert.deepEqual(await db.query('SELECT id FROM installation_secrets'), []);
+      await db.query(type === 'PG' ? 'ALTER TABLE sites DROP CONSTRAINT sites_site_url_key' : 'ALTER TABLE sites DROP INDEX sites_site_url_key');
+      await assert.rejects(migrate(db), /Missing constraint sites.sites_site_url_key/);
+      await db.query('DROP TABLE webhooks');
+      await assert.rejects(migrate(db), /webhooks is missing/);
+      assert.deepEqual(await db.query('SELECT value FROM unrelated'), [{ value: 42 }]);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+test('MySQL refuses partial DDL after an interruption, including on retry', {
   skip: !process.env.TEST_MYSQL_URL,
 }, async t => {
   const { env } = await freshDatabase(t, process.env.TEST_MYSQL_URL);
   const db = openDatabase(databaseConfig(env));
-  function loseConnectionAfter(prefix) {
-    return {
-      withConnection: work => db.withConnection(scope => {
-        const interrupt = perform => async (options, params) => {
-          const result = await perform(options, params);
-          if ((typeof options === 'string' ? options : options.sql).trim().startsWith(prefix)) {
-            scope.connection.destroy();
-            throw new Error('Simulated migration connection loss');
-          }
-          return result;
-        };
-        return work({
-          ...scope,
-          query: interrupt(scope.query),
-          connection: {
-            query: interrupt(scope.connection.query.bind(scope.connection)),
-            execute: interrupt(scope.connection.execute.bind(scope.connection)),
-          },
-        });
-      }),
-    };
-  }
   try {
-    await assert.rejects(migrate(loseConnectionAfter('CREATE TABLE IF NOT EXISTS `auth_flows`')), error =>
-      /closed state/.test(error.cause?.message));
+    await db.query('CREATE VIEW auth_flows AS SELECT 1 AS id');
+    await assert.rejects(migrate(db), error => error.cause?.code === 'ER_TABLE_EXISTS_ERROR');
+    await db.query('DROP VIEW auth_flows');
     assert.deepEqual(await migrationHistory(db), []);
+    await assert.rejects(migrate(db), /Incomplete installation/);
     assert.deepEqual(await db.query('SELECT id FROM admins'), []);
-    await db.query('ALTER TABLE admins ADD COLUMN unexpected int');
-    await assert.rejects(migrate(db), /Unexpected schema for admins/);
     assert.deepEqual(await migrationHistory(db), []);
-    await db.query('ALTER TABLE admins DROP COLUMN unexpected');
-    const reference = 'blogroll_drizzle_verify_admins';
-    await assert.rejects(migrate(loseConnectionAfter('CREATE TABLE IF NOT EXISTS `' + reference + '`')), /Simulated migration connection loss/);
-    assert.ok((await listTables(db)).some(table => table.name === reference));
-    assert.deepEqual(await migrationHistory(db), []);
-    await migrate(db);
-    await assertDatabaseReady(db);
-    assert.equal((await migrationHistory(db)).length, 2);
-    assert.ok(!(await listTables(db)).some(table => table.name.startsWith('blogroll_drizzle_verify_')));
   } finally {
     await db.close();
   }

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { checkD1Installation, readinessQueries } from '../core/database/d1-readiness.js';
 
 const template = new URL('wrangler.json', import.meta.url);
 const repositoryTemplate = new URL('../wrangler.json', import.meta.url);
@@ -48,10 +49,18 @@ function run(args, cwd) {
   return result.status ?? 1;
 }
 
+function verifyDatabase(configArgs, cwd) {
+  const check = spawnSync('wrangler', ['d1', 'execute', 'DB', '--remote', '--json',
+    '--command', readinessQueries.join('; '), ...configArgs], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  if (check.error) throw check.error;
+  if (check.status !== 0) throw new Error('D1 readiness check failed. Check the binding and restore a complete installation before deploying.');
+  checkD1Installation(JSON.parse(check.stdout).map(result => result.results));
+}
+
 function release(mode, args, configFile) {
   if (!['deploy', 'preview'].includes(mode)) throw new Error('Usage: node release.js deploy|preview');
   const cwd = fileURLToPath(new URL('.', configFile));
-  if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
+  if (args.includes('--help') || args.includes('-h')) {
     return run([mode, '--help'], cwd);
   }
   const config = releaseConfig(mode, process.env, configFile);
@@ -72,11 +81,17 @@ function release(mode, args, configFile) {
   const migrationConfig = mode === 'preview' ? { ...mainConfig, d1_databases: previews.d1_databases } : config;
   try {
     writeFileSync(generated, JSON.stringify(migrationConfig), { mode: 0o600, flag: 'wx' });
-    if (mode === 'deploy' && args.length === 1 && args[0] === '--dry-run') {
-      return run(['deploy', ...configArgs, '--dry-run'], cwd);
+    const dryRunFlags = args.filter(arg => /^--(?:no-)?dry(?:-run|Run)(?:=|$)/.test(arg));
+    if (dryRunFlags.length) {
+      if (mode !== 'deploy' || dryRunFlags.some(arg => arg !== '--dry-run')) {
+        throw new Error('Use deploy --dry-run for a build check or omit it to deploy.');
+      }
+      // Keep the flag before any user-supplied option terminator.
+      return run(['deploy', '--dry-run', ...configArgs, ...args.filter(arg => arg !== '--dry-run')], cwd);
     }
     const status = run(['d1', 'migrations', 'apply', 'DB', '--remote', '--force', ...configArgs], cwd);
     if (status !== 0) return status;
+    verifyDatabase(configArgs, cwd);
     if (mode === 'preview') writeFileSync(generated, JSON.stringify(config));
     return run([mode, ...configArgs, ...args], cwd);
   } finally {

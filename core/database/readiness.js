@@ -1,21 +1,23 @@
 'use strict';
 
-import { getTableName } from 'drizzle-orm';
 import pg from 'pg';
+import { checkColumns, restore } from './structure.js';
+import mysqlSnapshot from '../../drizzle/mysql/meta/0000_snapshot.json' with { type: 'json' };
+import postgresSnapshot from '../../drizzle/postgres/meta/0000_snapshot.json' with { type: 'json' };
+import mysqlHashes from '../../drizzle/mysql/hashes.json' with { type: 'json' };
 import mysqlJournal from '../../drizzle/mysql/meta/_journal.json' with { type: 'json' };
 import postgresHashes from '../../drizzle/postgres/hashes.json' with { type: 'json' };
 import postgresJournal from '../../drizzle/postgres/meta/_journal.json' with { type: 'json' };
-import * as mysqlSchema from './mysql-schema.js';
-import * as postgresSchema from './postgres-schema.js';
 
 export const migrationLedger = '__drizzle_migrations';
 
+const snapshots = { mysql: [mysqlSnapshot], postgres: [postgresSnapshot] };
+const hashes = { mysql: mysqlHashes, postgres: postgresHashes };
 const journals = { mysql: mysqlJournal, postgres: postgresJournal };
-const schemas = { mysql: mysqlSchema, postgres: postgresSchema };
 const retryInstruction = 'Run db:migrate against this database before starting the service.';
 
 export function projectTables(dialect) {
-  return Object.values(schemas[dialect]).map(getTableName);
+  return Object.values(snapshots[dialect].at(-1).tables).map(table => table.name);
 }
 
 function tableName(db, name) {
@@ -94,20 +96,65 @@ export async function assertDatabaseReady(database) {
   if (!hasMigrationLedger(database, tables)) throw new Error(`Database migrations are missing${target}. ${retryInstruction}`);
 
   const history = await migrationHistory(database);
-  if (dialect === 'postgres' && postgresJournal.entries.some(({ when, tag }, index) =>
-    history[index] && (Number(history[index].created_at) !== when || history[index].hash !== postgresHashes[tag]))) {
-    throw new Error(`Database migrations are incomplete${target}. Migration history does not match this release. Check the configured schema and release version.`);
+  const entries = journals[dialect].entries;
+  if (entries.some(({ when, tag }, index) =>
+    Number(history[index]?.created_at) !== when || history[index].hash !== hashes[dialect][tag])) {
+    throw new Error(`Database migrations are incomplete${target}. Migration history does not match this release. Check the configured schema and release version. ${restore}`);
   }
-  if (!journals[dialect].entries.every(({ when }, index) => Number(history[index]?.created_at) === when)) {
-    throw new Error(`Database migrations are incomplete${target}. ${retryInstruction}`);
+  await assertInstallation(database, tables, entries.length, history.length > entries.length);
+}
+
+async function readColumns(db, names) {
+  if (db.dialect === 'mysql') {
+    return db.query(`SELECT table_name AS relation, column_name AS name,
+      IF(column_type = 'tinyint(1)', 'boolean', column_type) AS type, collation_name AS collation,
+      is_nullable = 'NO' AS required, column_key = 'PRI' AS pk
+      FROM information_schema.columns WHERE table_schema = DATABASE()
+      AND table_name IN (${names.map(() => '?').join(',')})`, names);
   }
-  for (const table of projectTables(dialect)) {
-    if (!tables.some(({ name }) => name === table)) {
-      throw new Error(`Required database table ${table} is missing${target}. ${retryInstruction}`);
+  return db.query(`SELECT c.relname AS relation, a.attname AS name,
+    replace(format_type(a.atttypid, a.atttypmod), 'character varying', 'varchar') AS type,
+    co.collname AS collation, a.attnotnull AS required,
+    EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary AND a.attnum = ANY(i.indkey)) AS pk
+    FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_collation co ON co.oid = a.attcollation
+    WHERE n.nspname = ? AND c.relname = ANY(?::text[]) AND a.attnum > 0 AND NOT a.attisdropped`,
+  [db.schemaName, names]);
+}
+
+export async function assertInstallation(db, tables, version, allowExtra = false) {
+  const target = db.dialect === 'postgres' ? ` in PostgreSQL schema ${pg.escapeIdentifier(db.schemaName)}` : '';
+  const snapshot = snapshots[db.dialect][version - 1];
+  if (!snapshot) throw new Error('Missing Drizzle snapshot for this migration version.');
+  const expected = Object.values(snapshot.tables);
+  for (const table of expected) {
+    if (!tables.some(({ name }) => name === table.name)) {
+      throw new Error(`Required database table ${table.name} is missing${target}. ${restore}`);
     }
   }
-  const installation = await installationState(database);
+  const names = expected.map(table => table.name);
+  const columns = await readColumns(db, names);
+  // PostgreSQL's information_schema hides constraints from SELECT-only roles.
+  const constraints = db.dialect === 'mysql'
+    ? await db.query(`SELECT table_name AS relation, constraint_name AS name
+      FROM information_schema.table_constraints WHERE table_schema = DATABASE()
+      AND table_name IN (${names.map(() => '?').join(',')}) AND enforced = 'YES'`, names)
+    : await db.query(`SELECT c.relname AS relation, k.conname AS name
+      FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = ? AND c.relname = ANY(?::text[]) AND k.convalidated`, [db.schemaName, names]);
+  for (const table of expected) {
+    checkColumns(table, columns.filter(row => row.relation === table.name), allowExtra);
+    const required = { ...table.uniqueConstraints, ...table.foreignKeys, ...(table.checkConstraints ?? table.checkConstraint) };
+    for (const name of Object.keys(required)) {
+      if (!constraints.some(row => row.relation === table.name && row.name === name)) {
+        throw new Error(`Missing constraint ${table.name}.${name}. ${restore}`);
+      }
+    }
+  }
+  const installation = await installationState(db);
   if (!installation.settings || !installation.secrets || !installation.admin) {
-    throw new Error(`Database installation is incomplete${target}. ${retryInstruction}`);
+    throw new Error(`Database installation is incomplete${target}. Restore the settings, installation_secrets and admins tables from the same backup or reinitialize in a new database or schema.`);
   }
 }

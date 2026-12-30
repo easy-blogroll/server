@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS `admins` (
+CREATE TABLE `admins` (
 	`id` smallint NOT NULL,
 	`webauthn_user_handle` varbinary(32) NOT NULL,
 	CONSTRAINT `admins_id` PRIMARY KEY(`id`),
@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS `admins` (
 	CONSTRAINT `admins_webauthn_user_handle_check` CHECK(octet_length(`webauthn_user_handle`) = 32)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `admin_sessions` (
+CREATE TABLE `admin_sessions` (
 	`token_hash` varbinary(32) NOT NULL,
 	`admin_id` smallint NOT NULL,
 	`expires_at` datetime(6) NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS `admin_sessions` (
 	INDEX `sessions_expiry_idx` (`expires_at`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `admin_totp` (
+CREATE TABLE `admin_totp` (
 	`admin_id` smallint NOT NULL,
 	`secret_encrypted` blob NOT NULL,
 	`last_used_step` bigint NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `admin_totp` (
 	CONSTRAINT `admin_totp_admin_id_admins_id_fk` FOREIGN KEY (`admin_id`) REFERENCES `admins`(`id`) ON DELETE cascade ON UPDATE no action
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `auth_flows` (
+CREATE TABLE `auth_flows` (
 	`flow_id` varbinary(32) NOT NULL,
 	`admin_id` smallint NOT NULL,
 	`purpose` varchar(32) COLLATE utf8mb4_0900_bin NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS `auth_flows` (
 	INDEX `flows_expiry_idx` (`expires_at`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `installation_secrets` (
+CREATE TABLE `installation_secrets` (
 	`id` smallint NOT NULL,
 	`build_secret` mediumtext NOT NULL,
 	`totp_encryption_key` varbinary(32) NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS `installation_secrets` (
 	CONSTRAINT `installation_secrets_totp_encryption_key_check` CHECK(octet_length(`totp_encryption_key`) = 32)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `passkeys` (
+CREATE TABLE `passkeys` (
 	`id` int AUTO_INCREMENT NOT NULL,
 	`admin_id` smallint NOT NULL,
 	`name` text NOT NULL,
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS `passkeys` (
 	INDEX `passkeys_admin_idx` (`admin_id`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `settings` (
+CREATE TABLE `settings` (
 	`id` smallint NOT NULL,
 	`sites_revision` bigint NOT NULL DEFAULT 0,
 	CONSTRAINT `settings_id` PRIMARY KEY(`id`),
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS `settings` (
 	CONSTRAINT `settings_sites_revision_check` CHECK(sites_revision >= 0)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `sites` (
+CREATE TABLE `sites` (
 	`id` int AUTO_INCREMENT NOT NULL,
 	`site_name` mediumtext NOT NULL,
 	`site_description` mediumtext NOT NULL,
@@ -113,10 +113,18 @@ CREATE TABLE IF NOT EXISTS `sites` (
 	INDEX `sites_status_idx` (`deleted_at`,`is_approved`,`id`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
 --> statement-breakpoint
-CREATE TABLE IF NOT EXISTS `webhooks` (
+CREATE TABLE `webhooks` (
 	`id` int AUTO_INCREMENT NOT NULL,
 	`name` text NOT NULL,
 	`url` text COLLATE utf8mb4_0900_bin NOT NULL,
 	CONSTRAINT `webhooks_id` PRIMARY KEY(`id`),
 	CONSTRAINT `webhooks_name_check` CHECK(char_length(name) > 0)
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;
+--> statement-breakpoint
+CREATE TABLE `admin_credential_state` (
+	`admin_id` smallint NOT NULL,
+	`marker` varbinary(32) NOT NULL,
+	CONSTRAINT `admin_credential_state_admin_id` PRIMARY KEY(`admin_id`),
+	CONSTRAINT `admin_credential_marker_check` CHECK(octet_length(`marker`) = 32),
+	CONSTRAINT `admin_credential_state_admin_id_admins_id_fk` FOREIGN KEY (`admin_id`) REFERENCES `admins`(`id`) ON DELETE cascade ON UPDATE no action
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;

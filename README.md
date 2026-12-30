@@ -6,11 +6,11 @@ Use the [Hexo NexT plugin](https://github.com/easy-blogroll/hexo-next-easy-blogr
 
 ## Set up the server
 
-Start with an empty MySQL or D1 database or a fresh PostgreSQL schema. Keep previous installations and their webhooks separate. There is no in-place upgrade path from the registration-based portal. For Cloudflare, follow the [D1 setup](#cloudflare-workers).
+Use a MySQL or D1 database or a PostgreSQL schema without Easy Blogroll tables or migration history. Unrelated tables can stay. Reserve the migration ledger for this application. Use a separate target for the registration-based portal and for development installations predating the consolidated MySQL and D1 baselines. For Cloudflare, follow the [D1 setup](#cloudflare-workers).
 
 For Docker, local Node and Vercel, use one account for migrations and runtime.
 
-- **MySQL**. Grant access to create and update tables and read and write rows. Migrations also need `DROP` for verification tables and `REFERENCES` for foreign keys.
+- **MySQL**. Grant access to create and update tables and read and write rows. Grant `REFERENCES` for foreign keys.
 - **PostgreSQL**. For an existing empty schema, grant the account `ALL PRIVILEGES` on that schema, for example `GRANT ALL PRIVILEGES ON SCHEMA blogroll TO blogroll_app`. Only grant database-level `CREATE` if migrations need to create a missing schema. Application tables and the migration ledger share the selected schema. Custom schemas never fall back to `public`. Changing the schema selects a different installation and leaves existing data in place. See [PostgreSQL installation and isolation](DATABASE_SCHEMA.md#postgresql-installation-and-isolation).
 
 | Environment variable | Value |
@@ -44,7 +44,7 @@ Open `http://localhost:3000` and sign in with the configured password. A missing
 
 To rotate the password, update the runtime secret on all instances, redeploy and block access to older deployments. New credentials revoke existing sessions and pending sign-in flows. Keep your authenticator and passkeys.
 
-Local startup applies pending migrations and creates the installation keys. Keep database backups private because they contain the automatically managed keys.
+Local startup applies pending migrations. Only the first installation generates keys. If startup detects missing tables, inconsistent structure or missing installation records, stop and check the database and schema selection. Restore a consistent backup or explicitly initialize a new target. The service never clears a damaged installation or regenerates its missing keys. Keep database backups private because they contain the automatically managed keys.
 
 ### Docker
 
@@ -87,7 +87,7 @@ Check the deployment's **Build Logs** if the production migration fails. The Ver
 
 ### Cloudflare Workers
 
-Choose the deployment path that matches your setup. Both paths use the same Worker and apply pending D1 migrations before upload.
+Choose the deployment path that matches your setup. Both paths use the same Worker, apply pending D1 migrations and check database readiness before upload. Use `pnpm run deploy --dry-run --outdir dist` for a build check without running remote migrations.
 
 - **New Worker**. Use [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Feasy-blogroll%2Fserver) with the repository root as **Root directory**. Cloudflare provisions D1 and writes the database ID to the [root Wrangler configuration](wrangler.json). The release script reads the `DB` binding unless you override it with `D1_DATABASE_ID`. See [automatic resource provisioning](https://developers.cloudflare.com/workers/platform/deploy-buttons/#automatic-resource-provisioning).
 - **Connect an existing Worker manually**. In the same account, open **Storage & databases → D1**, [create an empty database](https://developers.cloudflare.com/d1/get-started/) named `easy-blogroll`, and copy its ID. Connect the Git repository, set **Root directory** to `cloudflare` and paste the ID as `D1_DATABASE_ID` under **Settings → Build → Build variables and secrets**. Leave the placeholder in the [wrapper configuration](cloudflare/wrangler.json).

@@ -5,15 +5,10 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { drizzle as mysql } from 'drizzle-orm/mysql2';
 import { migrate as migrateMysql } from 'drizzle-orm/mysql2/migrator';
-import { drizzle as postgres } from 'drizzle-orm/node-postgres';
 import { opaque } from '../admin/security.js';
-import * as mysqlSchema from './mysql-schema.js';
-import * as postgresSchema from './postgres-schema.js';
-import { verifyInterruptedMysqlMigration } from './mysql-recovery.js';
 import {
-  assertDatabaseReady, checkPostgresSchema, hasMigrationLedger, installationState, listTables, migrationHistory,
+  assertDatabaseReady, checkPostgresSchema, hasMigrationLedger, assertInstallation, listTables, migrationHistory,
   migrationLedger, projectTables,
 } from './readiness.js';
 
@@ -71,13 +66,7 @@ async function migratePostgres(orm, schemaName, pending) {
   });
 }
 
-async function initializeInstallation(db, orm, schema) {
-  const { admins, settings, installationSecrets } = schema;
-  const installation = await installationState(db);
-  if (installation.settings && installation.secrets && installation.admin) return;
-  if (installation.settings || installation.secrets || installation.admin) {
-    throw new Error('Installation data is missing. Restore the settings, installation_secrets and admins tables from the same backup.');
-  }
+async function initializeInstallation(orm, { admins, settings, installationSecrets }) {
   try {
     await orm.transaction(async tx => {
       await tx.insert(admins).values({ id: 1, webauthnUserHandle: randomBytes(32) });
@@ -86,14 +75,13 @@ async function initializeInstallation(db, orm, schema) {
     });
   } catch {
     // Drizzle query errors include bound values, including installation secrets.
-    throw new Error('Could not initialize installation settings. Check the database connection and migration account permissions, then rerun db:migrate.');
+    throw new Error('Could not initialize installation settings. Check the database connection and permissions, then restore a backup or reinitialize in a new database or schema.');
   }
 }
 
 export async function migrate(database) {
   await database.withConnection(async db => {
     const isMysql = db.dialect === 'mysql';
-    const schema = isMysql ? mysqlSchema : postgresSchema;
     const migrationsFolder = fileURLToPath(new URL(`../../drizzle/${db.dialect}/`, import.meta.url));
     const options = { migrationsFolder, migrationsTable: migrationLedger };
     await lockDatabase(db);
@@ -102,15 +90,16 @@ export async function migrate(database) {
       if (!isMysql) await ensurePostgresSchema(db);
       const tables = await listTables(db);
       const ledgerExists = hasMigrationLedger(db, tables);
-      const knownTables = new Set(projectTables(db.dialect));
-      if (tables.some(({ name }) => legacyTables.has(name) || (!ledgerExists && knownTables.has(name)))) {
-        throw new Error('This database contains project tables from a pre-Drizzle installation. Use an empty database to initialize this release.');
-      }
       if (!isMysql) {
         const [encoding] = await db.query('SHOW server_encoding');
         if (encoding.server_encoding !== 'UTF8') throw new Error('PostgreSQL must use UTF-8');
       }
       const history = ledgerExists ? await migrationHistory(db) : [];
+      const fresh = !history.length;
+      const knownTables = new Set(projectTables(db.dialect));
+      if (tables.some(({ name }) => legacyTables.has(name) || (fresh && knownTables.has(name)))) {
+        throw new Error('Incomplete installation or pre-Drizzle installation. Restore a backup or reinitialize in a new database or schema.');
+      }
       const migrations = readMigrationFiles(options);
       if (history.some((row, index) =>
         row.hash !== migrations[index]?.hash || Number(row.created_at) !== migrations[index]?.folderMillis)) {
@@ -119,12 +108,13 @@ export async function migrate(database) {
         }
         throw new Error('Database migration history does not match this release. Check that you are deploying the current migration files.');
       }
-      const pending = migrations[history.length];
-      if (isMysql && ledgerExists && pending) await verifyInterruptedMysqlMigration(db, pending, tables);
-      const orm = isMysql ? mysql(db.connection) : postgres(db.connection);
-      if (isMysql) await migrateMysql(orm, options);
-      else await migratePostgres(orm, db.schemaName, migrations.slice(history.length));
-      await initializeInstallation(db, orm, schema);
+      if (!fresh) {
+        await assertInstallation(db, tables, history.length);
+        if (history.length === migrations.length) return;
+      }
+      if (isMysql) await migrateMysql(db.orm, options);
+      else await migratePostgres(db.orm, db.schemaName, migrations.slice(history.length));
+      if (fresh) await initializeInstallation(db.orm, db.schema);
       await assertDatabaseReady(db);
     } catch (error) {
       migrationError = error;

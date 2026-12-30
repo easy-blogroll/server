@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { freshD1 } from '../../test-support/d1.js';
+import { execFileSync } from 'node:child_process';
+import { freshD1, wranglerConfig, wranglerEnv } from '../../test-support/d1.js';
+import { checkD1Installation, readinessQueries } from '../../core/database/d1-readiness.js';
 import { assertD1Ready } from '../../core/database/d1-adapter.js';
 
 const readMigration = name => readFileSync(new URL(`../../drizzle/d1/${name}.sql`, import.meta.url), 'utf8');
-const baseline = readMigration('0000_admin_portal');
+const baseline = readMigration('0000_baseline');
 
 function memory(t) {
   const db = new DatabaseSync(':memory:');
@@ -18,17 +20,29 @@ function memory(t) {
 
 test('D1 readiness requires the Wrangler ledger, expected migration, tables and installation keys', async t => {
   const db = memory(t);
-  const database = { query: sql => db.prepare(sql).all() };
-  await assert.rejects(assertD1Ready(database), /ledger is missing/);
+  const database = { binding: {
+    prepare: sql => db.prepare(sql),
+    batch: statements => statements.map(statement => ({ results: statement.all() })),
+  } };
+  await assert.rejects(assertD1Ready(database), /no such table: d1_migrations/);
   db.exec('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT)');
   db.exec(baseline);
   await assert.rejects(assertD1Ready(database), /history is incomplete/);
-  db.exec("INSERT INTO d1_migrations VALUES (1, '0000_baseline.sql')");
+  db.exec("INSERT INTO d1_migrations VALUES (1, '0000_admin_portal.sql')");
   await assert.rejects(assertD1Ready(database), /history is incomplete/);
-  db.exec("UPDATE d1_migrations SET name = '0000_admin_portal.sql'");
-  db.exec(readMigration('0001_credential_state'));
-  db.exec("INSERT INTO d1_migrations VALUES (2, '0001_credential_state.sql')");
+  db.exec("UPDATE d1_migrations SET name = '0000_baseline.sql'");
+  db.exec('CREATE TABLE unrelated (id integer)');
   await assertD1Ready(database);
+  db.exec('ALTER TABLE webhooks RENAME COLUMN url TO old_url');
+  await assert.rejects(assertD1Ready(database), /Unexpected schema for webhooks.url/);
+  db.exec('ALTER TABLE webhooks RENAME COLUMN old_url TO url');
+  await assertD1Ready(database);
+  db.exec('DROP INDEX sites_site_url_key');
+  await assert.rejects(assertD1Ready(database), /incompatible D1 index sites_site_url_key/);
+  db.exec('CREATE INDEX sites_site_url_key ON sites (site_url)');
+  await assert.rejects(assertD1Ready(database), /incompatible D1 index sites_site_url_key/);
+  db.exec('DROP INDEX sites_site_url_key');
+  db.exec('CREATE UNIQUE INDEX sites_site_url_key ON sites (site_url)');
   db.exec('DELETE FROM admins');
   await assert.rejects(assertD1Ready(database), /installation is incomplete/);
   db.exec('DROP TABLE webhooks');
@@ -91,7 +105,12 @@ test('D1 preserves creation time when approving or deleting an imported site', t
 test('Wrangler preserves the owner handle on repeated migrations and readiness rejects its loss', {
   skip: !process.env.TEST_WRANGLER && 'set TEST_WRANGLER',
 }, async t => {
-  const { database, migrate } = await freshD1(t);
+  const { database, migrate, state } = await freshD1(t);
+  const result = execFileSync(process.env.TEST_WRANGLER, [
+    'd1', 'execute', 'DB', '--local', '--persist-to', state, '--config', wranglerConfig,
+    '--json', '--command', readinessQueries.join('; '),
+  ], { env: wranglerEnv, encoding: 'utf8', timeout: 30000 });
+  checkD1Installation(JSON.parse(result).map(statement => statement.results));
   const owner = async () => (await database.query('SELECT id, hex(webauthn_user_handle) AS handle FROM admins'))[0];
   await assertD1Ready(database);
   const initial = await owner();
