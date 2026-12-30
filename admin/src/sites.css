@@ -75,7 +75,7 @@
 .site-row .rs-checkbox label { padding: 0; min-height: 16px; }
 .select-page-label { position: absolute; clip-path: inset(50%); white-space: nowrap; }
 .site-row.is-selected { background: color-mix(in srgb, var(--tint) 55%, var(--panel)); }
-.site-summary.rs-btn { max-width: 96%; padding: 0; text-align: left; }
+.site-summary.rs-btn { max-width: 96%; padding: 0; border-radius: 0; text-align: left; }
 .site-summary > span, .site-summary small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-summary small { font-size: 13px; color: var(--muted); font-weight: 400; }
 .site-badge {
