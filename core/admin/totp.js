@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { noContent, HttpError } from '../http.js';
 import { write } from './unit-of-work.js';
 import { boundFlow, newFlow } from './flows.js';
-import { equal, invalidCredentials, notFound, newAuthenticator, encryptSecret, verifyStep, recovery } from './security.js';
+import { equal, invalidCredentials, newAuthenticator, encryptSecret, verifyStep, recovery } from './security.js';
 
 const totpDisabled = () => new HttpError(409, 'TOTP_DISABLED', 'Authenticator verification is disabled.');
 const alreadyEnabled = () => new HttpError(409, 'TOTP_ALREADY_ENABLED', 'Authenticator verification is already enabled.');
@@ -23,7 +23,7 @@ function clearPendingTotp(ctx) {
 
 export async function verifySecondFactor(ctx, body) {
   const { orm, schema: { adminTotp }, now } = ctx;
-  const [totp] = await orm.select().from(adminTotp).where(eq(adminTotp.adminId, 1));
+  const totp = await currentTotp(ctx);
   if (!totp) return false;
   if (body.totpCode === undefined && body.recoveryCode === undefined) {
     throw new HttpError(401, 'SECOND_FACTOR_REQUIRED', 'Enter an authenticator or recovery code.');
@@ -40,47 +40,64 @@ export async function verifySecondFactor(ctx, body) {
   return false;
 }
 
-export async function totpSettings(ctx, route, body) {
-  const { orm, schema: { adminTotp }, session, now } = ctx;
-  if (route === 'GET /totp') {
-    const [row] = await orm.select({ id: adminTotp.adminId }).from(adminTotp).where(eq(adminTotp.adminId, 1));
-    return Response.json({ totpEnabled: Boolean(row) });
-  }
+export async function totpStatus({ orm, schema: { adminTotp } }) {
+  const [row] = await orm.select({ id: adminTotp.adminId }).from(adminTotp).where(eq(adminTotp.adminId, 1));
+  return Response.json({ totpEnabled: Boolean(row) });
+}
+
+async function currentTotp({ orm, schema: { adminTotp } }) {
   const [totp] = await orm.select().from(adminTotp).where(eq(adminTotp.adminId, 1));
-  if (route === 'POST /totp/setup') {
-    if (totp) throw alreadyEnabled();
-    const otp = newAuthenticator(new URL(ctx.origin).hostname);
-    const flowId = await newFlow(ctx, 'totp_setup', session, null, null, encryptSecret(otp.secret.base32, await totpKey(ctx)), now);
-    return Response.json({ flowId, otpauthUri: otp.toString() });
-  }
-  if (route === 'POST /totp/confirm') {
-    if (totp) throw alreadyEnabled();
-    const flow = await boundFlow(ctx, 'totp_setup', body?.flowId, session, null, now);
-    const step = verifyStep(flow.pendingSecretEncrypted, body?.totpCode, now, -1, await totpKey(ctx));
-    if (step === null) throw invalidTotp();
-    const recoveryCode = recovery();
-    await write(ctx, orm.insert(adminTotp).values({
-      adminId: 1, secretEncrypted: flow.pendingSecretEncrypted, lastUsedStep: BigInt(step), recoveryCode,
-    }));
-    await clearPendingTotp(ctx);
-    return Response.json({ recoveryCode });
-  }
-  if (['POST /totp/disable', 'POST /totp/recovery-code'].includes(route)
-    && (typeof body.currentPassword !== 'string' || !equal(body.currentPassword, ctx.adminPassword))) {
+  return totp;
+}
+
+export async function setupTotp(ctx) {
+  const { session, now } = ctx;
+  if (await currentTotp(ctx)) throw alreadyEnabled();
+  const otp = newAuthenticator(new URL(ctx.origin).hostname);
+  const flowId = await newFlow(ctx, 'totp_setup', session, null, null, encryptSecret(otp.secret.base32, await totpKey(ctx)), now);
+  return Response.json({ flowId, otpauthUri: otp.toString() });
+}
+
+export async function confirmTotp(ctx, body) {
+  const { orm, schema: { adminTotp }, session, now } = ctx;
+  if (await currentTotp(ctx)) throw alreadyEnabled();
+  const flow = await boundFlow(ctx, 'totp_setup', body?.flowId, session, null, now);
+  const step = verifyStep(flow.pendingSecretEncrypted, body?.totpCode, now, -1, await totpKey(ctx));
+  if (step === null) throw invalidTotp();
+  const recoveryCode = recovery();
+  await write(ctx, orm.insert(adminTotp).values({
+    adminId: 1, secretEncrypted: flow.pendingSecretEncrypted, lastUsedStep: BigInt(step), recoveryCode,
+  }));
+  await clearPendingTotp(ctx);
+  return Response.json({ recoveryCode });
+}
+
+async function authorizeTotpChange(ctx, body) {
+  const totp = await currentTotp(ctx);
+  if (typeof body?.currentPassword !== 'string' || !equal(body.currentPassword, ctx.adminPassword)) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'Incorrect current password.', 'currentPassword');
   }
-  if (route === 'POST /totp/disable') {
-    if (!totp) throw totpDisabled();
-    await write(ctx, orm.delete(adminTotp).where(eq(adminTotp.adminId, 1)));
-    await clearPendingTotp(ctx);
-    return noContent();
-  }
-  if (['POST /totp/recovery-code', 'GET /totp/recovery-code'].includes(route)) {
-    if (!totp) throw totpDisabled();
-    if (route.startsWith('GET')) return Response.json({ recoveryCode: totp.recoveryCode });
-    const recoveryCode = recovery();
-    await write(ctx, orm.update(adminTotp).set({ recoveryCode }).where(eq(adminTotp.adminId, 1)));
-    return Response.json({ recoveryCode });
-  }
-  throw notFound();
+  if (!totp) throw totpDisabled();
+}
+
+export async function disableTotp(ctx, body) {
+  const { orm, schema: { adminTotp } } = ctx;
+  await authorizeTotpChange(ctx, body);
+  await write(ctx, orm.delete(adminTotp).where(eq(adminTotp.adminId, 1)));
+  await clearPendingTotp(ctx);
+  return noContent();
+}
+
+export async function getRecoveryCode(ctx) {
+  const totp = await currentTotp(ctx);
+  if (!totp) throw totpDisabled();
+  return Response.json({ recoveryCode: totp.recoveryCode });
+}
+
+export async function resetRecoveryCode(ctx, body) {
+  const { orm, schema: { adminTotp } } = ctx;
+  await authorizeTotpChange(ctx, body);
+  const recoveryCode = recovery();
+  await write(ctx, orm.update(adminTotp).set({ recoveryCode }).where(eq(adminTotp.adminId, 1)));
+  return Response.json({ recoveryCode });
 }

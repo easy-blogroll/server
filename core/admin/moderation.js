@@ -1,6 +1,6 @@
 'use strict';
 
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { HttpError, invalidField } from '../http.js';
 import { guard, locked, write } from './unit-of-work.js';
 import { notFound } from './security.js';
@@ -10,7 +10,31 @@ function positiveInteger(raw, field) {
   return Number(raw);
 }
 
-export async function listSites({ orm, schema: { sites }, request }) {
+async function searchSites(ctx, needle) {
+  const { orm, schema: { sites }, dialect } = ctx;
+  if (needle.includes('\0')) return sql`false`;
+  const { id, siteName, siteDescription, siteUrl } = sites;
+  // Literal terms without case distinctions can be matched entirely in SQL.
+  // Use binary comparisons so database collations cannot change the results.
+  if (!/\p{Cased}/u.test(needle)) {
+    const contains = column => {
+      if (dialect === 'postgres') return sql`position(${needle} IN ${column}) > 0`;
+      if (dialect === 'mysql') return sql`instr(CAST(${column} AS BINARY), ${needle}) > 0`;
+      return sql`instr(${column}, ${needle}) > 0`;
+    };
+    return or(contains(siteName), contains(siteDescription), contains(siteUrl));
+  }
+  // D1 lower() is ASCII-only. Use the same Unicode fold across all engines.
+  const candidates = await orm.select({ id, siteName, siteDescription, siteUrl }).from(sites);
+  const pattern = new RegExp(RegExp.escape(needle), 'iu');
+  const ids = candidates.filter(row => [row.siteName, row.siteDescription, row.siteUrl].some(value => pattern.test(value)))
+    .map(row => row.id);
+  if (dialect === 'postgres') return sql`${id} = ANY(${sql.param(ids)}::integer[])`;
+  return idList(ctx, id, ids);
+}
+
+export async function listSites(ctx) {
+  const { orm, schema: { sites }, request } = ctx;
   const params = new URL(request.url).searchParams;
   const status = params.get('status') ?? 'all';
   const page = positiveInteger(params.get('page') ?? '1', 'page');
@@ -20,38 +44,23 @@ export async function listSites({ orm, schema: { sites }, request }) {
   if (limit < 1 || limit > 100) throw invalidField('limit', 'OUT_OF_RANGE', 'Choose a page size from 1 to 100.', { min: 1, max: 100 });
   if (!['all', 'pending', 'approved', 'deleted'].includes(status)) throw invalidField('status', 'INVALID_FORMAT', 'Choose a valid site status.');
   const needle = (params.get('q') ?? '').trim();
-  const pattern = needle ? new RegExp(RegExp.escape(needle), 'iu') : null;
+  const matches = needle ? await searchSites(ctx, needle) : undefined;
   const offset = Math.min(2147483647, (page - 1) * limit);
-  const counts = { all: 0, pending: 0, approved: 0, deleted: 0 };
-  const rows = [];
-  if (pattern) {
-    // Apply identical Unicode case folding across all database engines.
-    for (const row of await orm.select().from(sites).orderBy(desc(sites.id))) {
-      if (![row.siteName, row.siteDescription, row.siteUrl].some(value => pattern.test(value))) continue;
-      const category = row.deletedAt ? 'deleted' : row.isApproved ? 'approved' : 'pending';
-      counts[category]++;
-      if (!row.deletedAt) counts.all++;
-      if (category !== status && !(status === 'all' && !row.deletedAt)) continue;
-      if (counts[status] > offset && rows.length < limit) rows.push(row);
-    }
-  } else {
-    // Fetch only one page while keeping every category count in the same snapshot.
-    const active = isNull(sites.deletedAt);
-    const categories = {
-      all: active,
-      pending: and(active, eq(sites.isApproved, false)),
-      approved: and(active, eq(sites.isApproved, true)),
-      deleted: isNotNull(sites.deletedAt),
-    };
-    const totals = orm.select(Object.fromEntries(Object.entries(categories).map(([key, condition]) =>
-      [key, sql`COUNT(CASE WHEN ${condition} THEN 1 END)`.mapWith(Number).as(key + '_count')],
-    ))).from(sites).as('totals');
-    const pageRows = orm.select().from(sites).where(categories[status]).orderBy(desc(sites.id))
-      .limit(limit).offset(offset).as('site');
-    const results = await orm.select().from(totals).leftJoin(pageRows, sql`true`).orderBy(desc(pageRows.id));
-    Object.assign(counts, results[0].totals);
-    for (const result of results) if (result.site) rows.push(result.site);
-  }
+  const active = isNull(sites.deletedAt);
+  const categories = {
+    all: active,
+    pending: and(active, eq(sites.isApproved, false)),
+    approved: and(active, eq(sites.isApproved, true)),
+    deleted: isNotNull(sites.deletedAt),
+  };
+  const totals = orm.select(Object.fromEntries(Object.entries(categories).map(([key, condition]) =>
+    [key, sql`COUNT(CASE WHEN ${condition} THEN 1 END)`.mapWith(Number).as(key + '_count')],
+  ))).from(sites).where(matches).as('totals');
+  const pageRows = orm.select().from(sites).where(and(matches, categories[status])).orderBy(desc(sites.id))
+    .limit(limit).offset(offset).as('site');
+  const results = await orm.select().from(totals).leftJoin(pageRows, sql`true`).orderBy(desc(pageRows.id));
+  const counts = results[0].totals;
+  const rows = results.map(result => result.site).filter(Boolean);
   const items = rows.map(row => {
     const isApproved = Boolean(row.isApproved);
     return {
@@ -63,16 +72,9 @@ export async function listSites({ orm, schema: { sites }, request }) {
   return Response.json({ items, page, limit, counts, total: counts[status] });
 }
 
-export function moderationTargets(method, path, request, body) {
-  const match = /^\/site(?:\/(approve|restore|purge))?(?:\/([^/]+))?$/.exec(path);
-  if (!match) throw notFound();
-  const [, action = 'delete', rawId] = match;
-  const single = rawId !== undefined;
-  if (action === 'purge' && single) throw notFound();
-  const expected = action === 'purge' ? 'POST' : action === 'approve' ? (single ? 'PATCH' : 'POST') : action === 'restore' ? 'PATCH' : 'DELETE';
-  if (method !== expected) throw notFound();
+export function moderationTargets(action, rawId, request, body) {
   let ids;
-  if (single) ids = [positiveInteger(rawId, 'id')];
+  if (rawId !== undefined) ids = [positiveInteger(rawId, 'id')];
   else if (action === 'delete') ids = new URL(request.url).searchParams.getAll('ids').map(raw => positiveInteger(raw, 'ids'));
   else ids = body?.ids;
   if (!Array.isArray(ids) || !ids.length || !ids.every(id => Number.isSafeInteger(id) && id > 0)

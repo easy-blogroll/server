@@ -34,7 +34,7 @@ export async function passkeyOptions(ctx, enrollment) {
   return result;
 }
 
-async function registerPasskey(ctx, body) {
+export async function registerPasskey(ctx, body) {
   const { orm, schema: { passkeys, authFlows }, session, now, origin } = ctx;
   const customName = body.name === undefined ? undefined : textField(body, 'name', 1, 32768, true);
   const flow = await boundFlow(ctx, 'passkey_register', body.flowId, session, null, now);
@@ -97,25 +97,28 @@ export async function authenticatePasskey(ctx, body) {
   return cookie(flowCookie, '', origin, 0);
 }
 
-export async function passkeySettings(ctx, route, body) {
+export async function listPasskeys({ orm, schema: { passkeys } }) {
+  return Response.json(await orm.select({ id: passkeys.id, name: passkeys.name, registeredAt: passkeys.registeredAt }).from(passkeys).orderBy(passkeys.id));
+}
+
+async function findPasskey(ctx, id) {
   const { orm, schema: { passkeys } } = ctx;
-  if (route === 'GET /passkeys') {
-    return Response.json(await orm.select({ id: passkeys.id, name: passkeys.name, registeredAt: passkeys.registeredAt }).from(passkeys).orderBy(passkeys.id));
-  }
-  if (route === 'POST /passkeys/options') return passkeyOptions(ctx, true);
-  if (route === 'POST /passkeys') return registerPasskey(ctx, body);
-  if (/^(?:PATCH|DELETE) \/passkeys\/[1-9]\d*$/.test(route)) {
-    const id = Number(route.split('/').at(-1));
-    if (!Number.isSafeInteger(id) || id > 2147483647) throw notFound();
-    const [key] = await locked(ctx, orm.select({ id: passkeys.id, registeredAt: passkeys.registeredAt }).from(passkeys).where(eq(passkeys.id, id)));
-    if (!key) throw notFound();
-    if (ctx.request.method === 'PATCH') {
-      const name = textField(body, 'name', 1, 32768, true);
-      await write(ctx, orm.update(passkeys).set({ name }).where(eq(passkeys.id, id)));
-      return Response.json({ id, name, registeredAt: key.registeredAt });
-    }
-    await write(ctx, orm.delete(passkeys).where(eq(passkeys.id, id)));
-    return noContent();
-  }
-  throw notFound();
+  const [key] = await locked(ctx, orm.select({ id: passkeys.id, registeredAt: passkeys.registeredAt }).from(passkeys).where(eq(passkeys.id, id)));
+  if (!key) throw notFound();
+  return key;
+}
+
+export async function renamePasskey(ctx, body, id) {
+  const { orm, schema: { passkeys } } = ctx;
+  const key = await findPasskey(ctx, id);
+  const name = textField(body, 'name', 1, 32768, true);
+  await write(ctx, orm.update(passkeys).set({ name }).where(eq(passkeys.id, id)));
+  return Response.json({ id, name, registeredAt: key.registeredAt });
+}
+
+export async function deletePasskey(ctx, body, id) {
+  const { orm, schema: { passkeys } } = ctx;
+  await findPasskey(ctx, id);
+  await write(ctx, orm.delete(passkeys).where(eq(passkeys.id, id)));
+  return noContent();
 }

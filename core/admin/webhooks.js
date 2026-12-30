@@ -20,25 +20,35 @@ function summary(row) {
   return { id: row.id, name: row.name, hostname: parseTarget(row.url).hostname };
 }
 
-export async function webhookSettings(ctx, method, endpoint, body) {
+export async function listWebhooks({ orm, schema: { webhooks } }) {
+  return Response.json((await orm.select().from(webhooks).orderBy(webhooks.id)).map(summary));
+}
+
+export async function createWebhook(ctx, body) {
   const { orm, schema: { webhooks } } = ctx;
-  if (endpoint === '/webhooks') {
-    if (method === 'GET') return Response.json((await orm.select().from(webhooks).orderBy(webhooks.id)).map(summary));
-    if (method !== 'POST') throw notFound();
-    const name = textField(body, 'name', 1, 32768, true);
-    const url = parseTarget(textField(body, 'url', 1, 32768, true));
-    const insert = orm.insert(webhooks).values({ name, url: url.href });
-    return returningId(ctx, insert, webhooks, id => Response.json({ id, name, hostname: url.hostname }, { status: 201 }));
-  }
-  const match = /^\/webhooks\/([1-9]\d*)$/.exec(endpoint);
-  const id = Number(match?.[1]);
-  if (!match || id > 2147483647 || !['PATCH', 'DELETE'].includes(method)) throw notFound();
+  const name = textField(body, 'name', 1, 32768, true);
+  const url = parseTarget(textField(body, 'url', 1, 32768, true));
+  const insert = orm.insert(webhooks).values({ name, url: url.href });
+  return returningId(ctx, insert, webhooks, id => Response.json({ id, name, hostname: url.hostname }, { status: 201 }));
+}
+
+async function findWebhook(ctx, id) {
+  const { orm, schema: { webhooks } } = ctx;
   const [row] = await locked(ctx, orm.select().from(webhooks).where(eq(webhooks.id, id)));
   if (!row) throw notFound();
-  if (method === 'DELETE') {
-    await write(ctx, orm.delete(webhooks).where(eq(webhooks.id, id)));
-    return noContent();
-  }
+  return row;
+}
+
+export async function deleteWebhook(ctx, body, id) {
+  const { orm, schema: { webhooks } } = ctx;
+  await findWebhook(ctx, id);
+  await write(ctx, orm.delete(webhooks).where(eq(webhooks.id, id)));
+  return noContent();
+}
+
+export async function updateWebhook(ctx, body, id) {
+  const { orm, schema: { webhooks } } = ctx;
+  const row = await findWebhook(ctx, id);
   if (body.name === undefined && body.url === undefined) throw invalidField('name', 'REQUIRED', 'Supply a name or URL to update.');
   if (body.name !== undefined) row.name = textField(body, 'name', 1, 32768, true);
   if (body.url !== undefined) row.url = parseTarget(textField(body, 'url', 1, 32768, true)).href;

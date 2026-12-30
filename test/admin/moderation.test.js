@@ -50,7 +50,7 @@ for (const type of ['MYSQL', 'PG']) {
       [name, description, 'https://example.com/' + path, 'https://example.com/i', approved, deleted]);
       await save('Spring', 'Café 100%_', 'SpRiNg', false, null);
       await save('Summer', 'Music', 'summer', true, null);
-      await save('Winter', 'Snow', 'winter', true, new Date(now - 12345));
+      await save('Winter', 'Snow ſK中文', 'winter', true, new Date(now - 12345));
       assert.equal((await sites('?limit=1')).total, 2);
       assert.deepEqual((await sites('?limit=1')).items.map(s => s.id), [2]);
       assert.deepEqual((await sites('?status=all&limit=1&page=2')).items.map(s => s.id), [1]);
@@ -58,6 +58,13 @@ for (const type of ['MYSQL', 'PG']) {
       const [deleted] = (await sites('?status=deleted')).items;
       assert.deepEqual([deleted.id, deleted.status, deleted.isApproved, deleted.deletedAt], [3, 'deleted', true, new Date(now - 12345).toISOString()]);
       for (const q of [' É ', '100%_', '/SPriNg', 'spring']) assert.deepEqual((await sites('?q=' + encodeURIComponent(q))).items.map(s => s.id), [1]);
+      for (const q of ['sk中文', '中文']) {
+        const found = await sites('?status=deleted&q=' + encodeURIComponent(q));
+        assert.deepEqual(found.counts, { all: 0, pending: 0, approved: 0, deleted: 1 });
+        assert.deepEqual(found.items.map(site => site.id), [3]);
+      }
+      assert.deepEqual(await sites('?q=example.com&limit=1&page=3'),
+        { counts: { all: 2, pending: 1, approved: 1, deleted: 1 }, total: 2, page: 3, limit: 1, items: [] });
       assert.deepEqual((await sites('?q=Cafe')).items, []);
       assert.deepEqual((await sites('?q=100xA')).items, []);
       assert.deepEqual((await sites('?status=approved')).items.map(s => s.id), [2]);

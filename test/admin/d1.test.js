@@ -82,10 +82,12 @@ test('D1 commits admin actions atomically and consumes each sign-in factor once 
 
   const ids = Array.from({ length: 125 }, (_, index) => index + 1);
   await database.query(`INSERT INTO sites (site_name, site_description, site_url, favicon_url)
-    SELECT 'Site', 'Description', 'https://example.com/' || value, 'https://example.com/icon' FROM json_each(?)`, [JSON.stringify(ids)]);
+    SELECT 'Site', 'Café 100%_', 'https://example.com/' || value, 'https://example.com/icon' FROM json_each(?)`, [JSON.stringify(ids)]);
   const list = await json(action('GET', '/sites?limit=10&page=2'));
   assert.equal(list.total, ids.length);
   assert.deepEqual(list.items.map(row => row.id), ids.toReversed().slice(10, 20));
+  assert.deepEqual(await json(action('GET', '/sites?q=CAFÉ%20100%25_&limit=10&page=2')), list);
+  assert.deepEqual((await json(action('GET', '/sites?q=100xA'))).items, []);
   assert.deepEqual((await json(action('GET', '/sites?q=example.com/125'))).items.map(row => row.id), [125]);
   assert.equal((await action('POST', '/site/approve', { ids: [...ids, 999] })).status, 404);
   await database.query(`CREATE TRIGGER fail_revision BEFORE UPDATE OF sites_revision ON settings
