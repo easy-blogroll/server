@@ -185,8 +185,16 @@ for (const type of ['MYSQL', 'PG']) {
       const browserKey = await json(request('POST', admin + '/passkeys', {
         flowId: unnamed.flowId, credential: anonymous.enroll(unnamed.publicKey), locale: 'zh-hant',
       }, a, origin, { 'sec-ch-ua': '"Microsoft Edge";v="130"', 'user-agent': 'Mozilla/5.0 Firefox/132.0' }), 201);
-      assert.equal(browserKey.name, '透過 Edge 新增');
-      assert.deepEqual((await json(get(admin + '/passkeys', a))).map(passkey => passkey.name), ['Laptop', '透過 Edge 新增']);
+      assert.equal(browserKey.name, 'Edge');
+      assert.deepEqual((await json(get(admin + '/passkeys', a))).map(passkey => passkey.name), ['Laptop', 'Edge']);
+      const enrollUnknown = async () => {
+        const flow = await json(post(admin + '/passkeys/options', {}, a));
+        return json(post(admin + '/passkeys', {
+          flowId: flow.flowId, credential: testAuthenticator(origin).enroll(flow.publicKey), locale: 'zh-hans',
+        }, a), 201);
+      };
+      const unknown = await Promise.all([enrollUnknown(), enrollUnknown()]);
+      assert.deepEqual(unknown.map(item => item.name).sort(), ['通行密钥 1', '通行密钥 2']);
       const out = await post('/api/v1/logout', undefined, c);
       assert.equal(out.status, 204);
       assert.match(out.headers.get('set-cookie'), /Max-Age=0/);

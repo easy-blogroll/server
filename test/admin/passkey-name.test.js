@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { passkeyName } from '../../core/admin/passkey-name.js';
+import { numberedPasskeyName, passkeyName } from '../../core/admin/passkey-name.js';
 
 const zero = '00000000-0000-0000-0000-000000000000';
 const firefox = new Headers({ 'user-agent': 'Mozilla/5.0 Firefox/132.0' });
@@ -13,19 +13,20 @@ test('recognized authenticators take precedence over the enrolling browser', () 
   assert.equal(passkeyName('bada5566-a7aa-401f-bd96-45619a55120d', firefox), '1Password');
 });
 
-test('unknown authenticators fall back to localized browser or generic labels', () => {
-  const unrecognized = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  const labels = [
-    ['en', 'Added via Firefox', 'Passkey'],
-    ['zh-hans', '通过 Firefox 添加', '通行密钥'],
-    ['zh-hant', '透過 Firefox 新增', '通行密鑰'],
-  ];
-  for (const [locale, named, generic] of labels) {
-    assert.equal(passkeyName(unrecognized, firefox, locale), named);
-    assert.equal(passkeyName(zero, new Headers({ 'sec-ch-ua': '"New Browser";v="1"', 'user-agent': 'unknown' }), locale), generic);
-  }
-  assert.equal(passkeyName(zero, new Headers()), 'Passkey');
+test('unknown authenticators use the browser before the platform and ignore unrecognized hints', () => {
+  const identify = headers => passkeyName(zero, new Headers(headers), 'zh-hans');
+  assert.equal(identify({ 'user-agent': 'Firefox/132.0', 'sec-ch-ua-platform': '"Windows"' }), 'Firefox');
+  assert.equal(identify({ 'sec-ch-ua-platform': '"macOS"' }), 'macOS');
+  assert.equal(identify({ 'user-agent': 'Mozilla/5.0 (Linux; Android 12)' }), 'Android');
+  assert.equal(identify({ 'sec-ch-ua-platform': '"unknown"', 'user-agent': 'unknown' }), undefined);
+  assert.equal(identify({}), undefined);
   assert.throws(() => passkeyName(zero, firefox, 'constructor'), { code: 'INVALID_FORMAT', field: 'locale' });
+});
+
+test('unknown passkeys take the first available number in their language', () => {
+  assert.equal(numberedPasskeyName([]), 'Passkey 1');
+  assert.equal(numberedPasskeyName(['通行密钥 1', '通行密钥 3', 'Passkey 2'], 'zh-hans'), '通行密钥 2');
+  assert.equal(numberedPasskeyName(['通行密鑰 1'], 'zh-hant'), '通行密鑰 2');
 });
 
 test('browser hints prefer specific known brands and fall back to the browser signature', () => {
@@ -41,6 +42,6 @@ test('browser hints prefer specific known brands and fall back to the browser si
     ['"Brave";v="128"', '', 'Brave'],
   ];
   for (const [hints, agent, name] of cases) {
-    assert.equal(passkeyName(zero, new Headers({ 'sec-ch-ua': hints, 'user-agent': agent })), 'Added via ' + name);
+    assert.equal(passkeyName(zero, new Headers({ 'sec-ch-ua': hints, 'user-agent': agent })), name);
   }
 });

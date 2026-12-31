@@ -66,9 +66,9 @@ test('D1 commits admin actions atomically and consumes each sign-in factor once 
   const optionsToEnroll = await json(action('POST', '/passkeys/options', {}));
   assert.deepEqual(optionsToEnroll.publicKey.rp, { name: 'Easy Blogroll', id: new URL(origin).hostname });
   const registered = await race(() => action('POST', '/passkeys', {
-    name: 'Laptop', flowId: optionsToEnroll.flowId, credential: key.enroll(optionsToEnroll.publicKey),
+    flowId: optionsToEnroll.flowId, credential: key.enroll(optionsToEnroll.publicKey),
   }), [201, 400]);
-  assert.deepEqual(await registered.json(), { id: 1, registeredAt: new Date(now).toISOString(), name: 'Laptop' });
+  assert.deepEqual(await registered.json(), { id: 1, registeredAt: new Date(now).toISOString(), name: 'Passkey 1' });
   const challenge = await request('POST', '/api/v1/login/passkey/options', {});
   const { flowId, publicKey } = await json(challenge);
   const assertion = { method: 'passkey', flowId, credential: key.authenticate(publicKey, optionsToEnroll.publicKey.user.id) };

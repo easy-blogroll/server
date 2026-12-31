@@ -5,7 +5,7 @@ import { isIP } from 'node:net';
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { noContent, HttpError } from '../http.js';
 import { locked, returningId, write } from './unit-of-work.js';
-import { passkeyName } from './passkey-name.js';
+import { numberedPasskeyName, passkeyName } from './passkey-name.js';
 import { newFlow, boundFlow } from './flows.js';
 import { decodeId, digest, opaque, cookie, cookieToken, invalidFlow, invalidCredentials, notFound, textField } from './security.js';
 
@@ -45,7 +45,11 @@ export async function registerPasskey(ctx, body) {
   if (!verification?.verified) throw invalidFlow();
   const { aaguid, credential, userVerified, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
   const suggestedName = passkeyName(aaguid, ctx.request.headers, body.locale);
-  const name = customName ?? suggestedName;
+  let name = customName ?? suggestedName;
+  if (!name) {
+    const rows = await orm.select({ name: passkeys.name }).from(passkeys).where(eq(passkeys.adminId, 1));
+    name = numberedPasskeyName(rows.map(row => row.name), body.locale);
+  }
   const id = decodeId(credential.id, 0);
   if (!id || id.length > 1023) throw invalidFlow();
   try {

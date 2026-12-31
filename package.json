@@ -23,6 +23,7 @@
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "@vercel/functions": "4.0.8",
+    "bowser": "2.15.1",
     "drizzle-orm": "0.45.4",
     "i18next": "27.2.16",
     "mysql2": "^3.27.0",
