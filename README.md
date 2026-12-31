@@ -48,7 +48,7 @@ Local startup applies pending migrations. Only the first installation generates 
 
 ### Docker
 
-For a published release, skip the build and replace the local image name `easy-blogroll` in the commands below with `ghcr.io/easy-blogroll/<image>:1.0.0` or `docker.io/boris1993/<image>:1.0.0`. Both registries receive the same tags for Linux amd64 and arm64. See [Releases](#releases) for registry configuration.
+For a published release, skip the build and replace the local image name `easy-blogroll` in the commands below with `ghcr.io/easy-blogroll/server:1.0.0` or `docker.io/boris1993/easy-blogroll-server:1.0.0`. Both registries receive the same tags for Linux amd64 and arm64. See [Releases](#releases) for registry configuration.
 
 To build from source, run the following from the repository root. Put the server settings in an environment file and use a database address the container can reach.
 
@@ -139,7 +139,6 @@ The upstream repository releases the root package only. Keep it private on npm. 
 | Setting | Kind | Value |
 | --- | --- | --- |
 | `RELEASE_PLEASE_TOKEN` | Secret | GitHub token with read and write access to Contents, Issues and Pull requests for this repository |
-| `DOCKERHUB_REPOSITORY` | Variable | Image name for both registries. For existing `namespace/repository` values, only `repository` is used. |
 | `DOCKERHUB_USERNAME` | Variable | Docker Hub login with push access to the `boris1993` namespace |
 | `DOCKERHUB_TOKEN` | Secret | Docker Hub access token with read and write access |
 

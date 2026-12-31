@@ -46,18 +46,13 @@ jobs:
       packages: write
     env:
       TAG: ${{ needs.release.outputs.tag }}
-      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ needs.release.outputs.tag }}
           persist-credentials: false
-      - name: Check publication settings and version
+      - name: Check release version
         run: |
-          # Existing settings may include the old Docker Hub namespace.
-          image_name=${DOCKERHUB_REPOSITORY##*/}
-          : "${image_name:?Set DOCKERHUB_REPOSITORY to the image name}"
-          echo "IMAGE_NAME=$image_name" >> "$GITHUB_ENV"
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$TAG" = "v$(node -p "require('./package.json').version")"
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -65,8 +60,8 @@ jobs:
         id: meta
         with:
           images: |
-            ghcr.io/easy-blogroll/${{ env.IMAGE_NAME }}
-            docker.io/boris1993/${{ env.IMAGE_NAME }}
+            ghcr.io/easy-blogroll/server
+            docker.io/boris1993/easy-blogroll-server
           tags: |
             type=semver,pattern={{version}},value=${{ env.TAG }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
