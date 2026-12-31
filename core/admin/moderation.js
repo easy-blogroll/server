@@ -36,7 +36,7 @@ async function searchSites(ctx, needle) {
 }
 
 export async function listSites(ctx) {
-  const { orm, schema: { sites }, request } = ctx;
+  const { orm, schema: { sites, settings }, request } = ctx;
   const params = new URL(request.url).searchParams;
   const status = params.get('status') ?? 'all';
   const page = positiveInteger(params.get('page') ?? '1', 'page');
@@ -55,14 +55,17 @@ export async function listSites(ctx) {
     approved: and(active, eq(sites.isApproved, true)),
     deleted: isNotNull(sites.deletedAt),
   };
-  const totals = orm.select(Object.fromEntries(Object.entries(categories).map(([key, condition]) =>
+  const fields = Object.fromEntries(Object.entries(categories).map(([key, condition]) =>
     [key, sql`COUNT(CASE WHEN ${condition} THEN 1 END)`.mapWith(Number).as(key + '_count')],
-  ))).from(sites).where(matches).as('totals');
+  ));
+  // Keep the order token and the paginated rows in one statement snapshot.
+  if (status === 'approved') fields.sitesRevision = sql`(SELECT sites_revision FROM ${settings} WHERE id = 1)`.mapWith(Number).as('revision');
+  const totals = orm.select(fields).from(sites).where(matches).as('totals');
   const order = table => status === 'approved' ? publishedOrder(table) : [desc(table.id)];
   const pageRows = orm.select().from(sites).where(and(matches, categories[status])).orderBy(...order(sites))
     .limit(limit).offset(offset).as('site');
   const results = await orm.select().from(totals).leftJoin(pageRows, sql`true`).orderBy(...order(pageRows));
-  const counts = results[0].totals;
+  const { sitesRevision, ...counts } = results[0].totals;
   const rows = results.map(result => result.site).filter(Boolean);
   const items = rows.map(row => {
     const isApproved = Boolean(row.isApproved);
@@ -72,7 +75,7 @@ export async function listSites(ctx) {
       createdAt: row.createdAt.toISOString(), deletedAt: row.deletedAt?.toISOString() ?? null, status: row.deletedAt ? 'deleted' : isApproved ? 'approved' : 'pending',
     };
   });
-  return Response.json({ items, page, limit, counts, total: counts[status] });
+  return Response.json({ items, page, limit, counts, sitesRevision, total: counts[status] });
 }
 
 export function moderationTargets(action, rawId, request, body) {

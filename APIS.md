@@ -206,6 +206,22 @@ The default request `GET /api/admin/v1/sites?q=Hexo` returns only the pending si
 }
 ```
 
+### Reorder approved sites
+
+`GET /api/admin/v1/sites?status=approved` also returns numeric `sitesRevision` from the same snapshot as the rows.
+Enable reordering only on an unfiltered approved page. Send one authenticated same-origin `PATCH /api/admin/v1/sites/order` per changed drop.
+
+```json
+{"page":1,"limit":8,"sitesRevision":12,"orderedIds":[1,4,7,8,2,3,5,6]}
+```
+
+Use the current page number and size (1 to 100 rows). Include every ID on that page exactly once, in display order.
+The server validates the revision and membership and assigns the page's existing positions atomically.
+Malformed fields return `400`. A stale revision or a changed ID set returns `409 ORDER_CONFLICT`. Reload the page before retrying.
+A successful example returns `200` with `{"changedCount":7,"approvedListChanged":true,"sitesRevision":13}`.
+The count includes all links whose positions changed. Unchanged order returns zero, false and the same revision.
+Only a committed change invalidates the published cache and prompts for deployment. No Webhook is sent automatically.
+
 ### Import NexT links
 
 `POST /api/admin/v1/sites/import` accepts JSON with `source` containing one or more complete `linkgrid` or `lg` blocks. It reads the delimiter and comment marker from each block and skips `{% generate_linkgrid %}`. Each row supplies a name and site address, followed by an optional description and favicon. Import keeps field values as entered, with surrounding whitespace trimmed. Omitted fields stay empty, and addresses keep their original spelling and relative paths. The existing 32 KiB JSON request limit applies.

@@ -3,6 +3,7 @@
 import { noContent } from '../http.js';
 import { createWebhook, deleteWebhook, deploymentTargets, listWebhooks, updateWebhook } from './webhooks.js';
 import { listSites, moderationTargets, moderateSites } from './moderation.js';
+import { reorderSites } from './site-order.js';
 import { importSites } from './site-import.js';
 import { getBuildSecret, resetBuildSecret } from './account.js';
 import { deletePasskey, listPasskeys, passkeyOptions, registerPasskey, renamePasskey } from './passkeys.js';
@@ -25,6 +26,7 @@ async function importLinks(ctx, body) {
 const endpoints = {
   '/session': { GET: noContent },
   '/sites': { GET: listSites },
+  '/sites/order': { PATCH: reorderSites },
   '/sites/import': { POST: importLinks },
   '/site': { DELETE: moderate('delete') },
   '/site/approve': { POST: moderate('approve') },
