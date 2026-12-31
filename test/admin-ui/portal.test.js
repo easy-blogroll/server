@@ -778,6 +778,8 @@ test('existing TOTP enrollment reveals its recovery code only when requested', a
   assert.ok(!calls.some(call => call.path === totp + '/recovery-code'));
   const field = select('#recovery-code');
   const toggle = select('#toggle-recovery-code');
+  assert.equal(toggle.dataset.appearance, 'subtle');
+  assert.equal(toggle.getAttribute('aria-controls'), field.id);
   toggle.focus();
   await click('#toggle-recovery-code');
   assert.deepEqual(calls.at(-1), { path: totp + '/recovery-code', method: 'GET', body: undefined });

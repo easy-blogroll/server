@@ -119,8 +119,10 @@ body {
 #build-secret-settings p { margin: 0 0 14px; }
 .key-field { position: relative; flex: 1; min-width: 0; }
 .key-field input { padding-right: 70px; height: 40px; background: var(--soft); font-family: monospace; }
-.settings-page .key-field .reveal-key { border: 0; position: absolute; right: 3px; top: 3px; background: transparent; }
-#build-secret-settings .reveal-key {
+.settings-page .key-field .reveal-key {
+  border: 0;
+  background: transparent;
+  position: absolute;
   inset: 1px 1px 1px auto;
   height: auto;
   width: 40px;
@@ -128,8 +130,8 @@ body {
   display: grid;
   place-items: center;
 }
-#build-secret-settings .reveal-key:enabled:hover { background: var(--soft); }
-#build-secret-settings .reveal-key:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.settings-page .key-field .reveal-key:enabled:hover { background: var(--soft); }
+.settings-page .key-field .reveal-key:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .settings-page .rs-btn { gap: 6px; border-radius: 8px; }
 .settings-page .rs-btn[data-appearance=primary]:enabled { background: #3459d9; color: white; }
 .settings-page .rs-btn[data-appearance=primary]:enabled:hover { background: #2447bc; }

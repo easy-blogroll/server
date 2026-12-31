@@ -38,7 +38,7 @@ export function BuildSecretSettings() {
       <div className="key-field">
         <Input id="build-secret" flex="1 1 0" minWidth={0} type={secret ? 'text' : 'password'} value={secret ?? ''}
           placeholder={secret ? undefined : '••••••••'} aria-label={t('buildSecret')} autoComplete="off" readOnly />
-        <RevealKey appearance="subtle" visible={Boolean(secret)} label={t(secret ? 'hide' : 'show')} id="show-secret" shrink={0} aria-controls="build-secret" disabled={action.busy} onClick={() => action.run(async () => {
+        <RevealKey visible={Boolean(secret)} label={t(secret ? 'hide' : 'show')} id="show-secret" shrink={0} aria-controls="build-secret" disabled={action.busy} onClick={() => action.run(async () => {
           setSecret(secret ? null : (await request(path)).secret);
         })} />
       </div>

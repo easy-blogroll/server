@@ -8,7 +8,7 @@ import { Button } from 'rsuite';
 import { useSettingsToast } from '../../hooks/use-settings-toast.jsx';
 
 export function RevealKey({ visible, label, ...props }) {
-  return <Button className="reveal-key" aria-label={label} title={label} {...props}>
+  return <Button appearance="subtle" className="reveal-key" aria-label={label} title={label} {...props}>
     <FontAwesomeIcon icon={visible ? faEyeSlash : faEye} />
   </Button>;
 }
