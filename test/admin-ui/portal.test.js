@@ -264,12 +264,11 @@ test('navigation, headings and browser titles match in all three languages', asy
   }
 });
 
-test('settings explain how to change the platform password', async t => {
+test('login and security starts with the authenticator and has no password row', async t => {
   mockDeployment(t);
   await open('/admin/settings');
-  const change = [...document.querySelectorAll('main button')].find(button => button.textContent === messages('en').changePassword);
-  await act(() => change.click());
-  assert.match(select('[role=dialog]').textContent, /BLOGROLL_ADMIN_PASSWORD/);
+  assert.ok(select('article > #authenticator:first-child'));
+  assert.ok(select('#authenticator + #passkeys'));
   assert.ok(calls.every(call => call.method === 'GET'));
 });
 

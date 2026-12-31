@@ -112,7 +112,7 @@ body {
 .setting-row { display: flex; gap: 18px; align-items: center; padding: 20px 24px; }
 .setting-row > div:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .setting-row p,.recovery p { margin: 5px 0 0; font-size: 13px; }
-.setting-row + .setting-row,.webhook-list .setting-row,#authenticator,#passkeys,.recovery,.device { border-top: 1px solid var(--line); }
+.setting-row + .setting-row,.webhook-list .setting-row,#passkeys,.recovery,.device { border-top: 1px solid var(--line); }
 #webhook-warning { border-top-left-radius: 0; border-top-right-radius: 0; }
 .device { margin-inline: 44px 24px; padding: 14px 0; }
 .recovery,#build-secret-settings { padding: 20px 24px; }
