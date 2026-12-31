@@ -2,8 +2,9 @@
 
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
-export async function request(path, method = 'GET', data) {
+export async function request(path, method = 'GET', data, signal) {
   const options = { method, credentials: 'same-origin' };
+  if (signal) options.signal = signal;
   if (data !== undefined) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(data);

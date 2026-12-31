@@ -16,4 +16,7 @@ Prefer RSuite controls and default themes. Limit custom CSS to layout where poss
 - Keep brief results separate from persistent deployment and retry prompts. A successful Webhook request confirms delivery only.
   Follow the [deployment contract](../APIS.md#deployment-webhooks) for retries.
 
-Cover browser behavior with jsdom in [the portal tests](../test/admin-ui/portal.test.js).
+Cover browser behavior with jsdom in [the portal tests](../test/admin-ui/portal.test.js)
+and [the ordering tests](../test/admin/order-ui.test.js).
+On an unfiltered Approved page, check the drag handle, its menu and the up and down arrow keys.
+Moving a selected link moves the selection in page order. Moving another link leaves the selection intact.

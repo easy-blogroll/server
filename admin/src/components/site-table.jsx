@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, Modal, VisuallyHidden } from 'rsuite';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { SiteOrder } from './site-order.jsx';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
 
 export function eligible(site, operation) {
@@ -56,10 +57,10 @@ function SiteTime({ value, label }) {
   </time></td>;
 }
 
-export function SiteTable({ items, trashed, operations, busy, selected, setSelected, onAction, onDetail, children, fallback }) {
+export function SiteTable({ items, trashed, operations, busy, selected, setSelected, onAction, onDetail, onMove, children, fallback }) {
   const { t } = useTranslation();
   const allSelected = selected.length > 0 && selected.length === items.length;
-  return <table className={trashed ? 'recycle' : ''} aria-label={t('sites')}>
+  return <table className={trashed ? 'recycle' : onMove ? 'sortable' : ''} aria-label={t('sites')}>
     <thead>
       <tr><td colSpan={trashed ? 6 : 5}>{children}</td></tr>
       <tr className="site-row">
@@ -76,10 +77,12 @@ export function SiteTable({ items, trashed, operations, busy, selected, setSelec
     <tbody>{items.length ? items.map(site => {
       const checked = selected.includes(site.id);
       return <tr key={site.id} id={'site-' + site.id} className={'site-row' + (checked ? ' is-selected' : '')}>
-        <td><Checkbox inputProps={{ id: 'select-site-' + site.id }} checked={checked} disabled={busy}
-          onChange={(_, next) => setSelected(next ? [...selected, site.id] : selected.filter(id => id !== site.id))}>
-          <VisuallyHidden>{t('selectSite', { name: site.siteName })}</VisuallyHidden>
-        </Checkbox></td>
+        <td className="site-selection">
+          {onMove && <SiteOrder site={site} items={items} selected={selected} busy={busy} onMove={onMove} />}
+          <Checkbox inputProps={{ id: 'select-site-' + site.id }} checked={checked} disabled={busy}
+            onChange={(_, next) => setSelected(next ? [...selected, site.id] : selected.filter(id => id !== site.id))}>
+            <VisuallyHidden>{t('selectSite', { name: site.siteName })}</VisuallyHidden>
+          </Checkbox></td>
         <td><Button className="site-summary" disabled={busy} appearance="subtle" onClick={() => onDetail(site)}>
           <span>{site.siteName}<small>{site.siteUrl.replace(/^https?:\/\//i, '')}</small></span>
         </Button></td>

@@ -7,6 +7,7 @@ import { moderate, request } from '../api/client.js';
 import { ImportResult, ImportSites } from '../components/import-sites.jsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowsRotate } from '@fortawesome/free-solid-svg-icons';
+import { moveSites } from '../components/site-order.jsx';
 import { eligible, SiteDialog, SiteTable } from '../components/site-table.jsx';
 import { formatRequestError } from '../i18n/request-error.js';
 
@@ -15,6 +16,7 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
   const [filters, setFilters] = useState({ status: 'all', q: '', page: 1, limit: 10 });
   const [searchPending, setSearchPending] = useState(false);
   const [composing, setComposing] = useState(false);
+  const ordering = useRef(false);
   const requestVersion = useRef(0);
   const [result, setResult] = useState(null);
   const [listError, setListError] = useState(null);
@@ -25,10 +27,15 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
   const trashed = status === 'deleted';
   const [dialog, setDialog] = useState(null);
   const frame = useRef(null);
+  const focusHandle = useRef(null);
   const focusStatus = useRef(false);
   const operations = trashed ? ['restore', 'purge'] : ['approve', 'delete'];
 
   useEffect(() => {
+    if (!busy && focusHandle.current !== null) {
+      document.getElementById('move-site-' + focusHandle.current)?.querySelector('button')?.focus();
+      focusHandle.current = null;
+    }
     if (!busy && focusStatus.current) {
       focusStatus.current = false;
       document.getElementById('status-' + status)?.focus({ preventScroll: true });
@@ -150,6 +157,40 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
     }
   }
 
+  const sortable = status === 'approved' && !q.trim() && !composing && result?.items.length > 1
+    && Number.isSafeInteger(result.sitesRevision);
+
+  async function reorder(source, target, edge) {
+    if (!sortable || busy || ordering.current) return;
+    const items = moveSites(result.items, selected, source, target, edge);
+    if (items.every((site, index) => site === result.items[index])) return;
+    ordering.current = true;
+    focusHandle.current = source;
+    setBusy(true);
+    setNotice(null);
+    setResult({ ...result, items });
+    try {
+      const response = await request('/api/admin/v1/sites/order', 'PATCH', {
+        page, limit, sitesRevision: result.sitesRevision, orderedIds: items.map(site => site.id),
+      }, AbortSignal.timeout(15000));
+      setResult({ ...result, items, sitesRevision: response.sitesRevision });
+      setNotice({ key: 'orderResult', changedCount: response.changedCount });
+      if (response.approvedListChanged) onPublishedChange();
+    } catch (error) {
+      if (error.code === 'ORDER_CONFLICT' || !error.status || error.code === 'TIMEOUT' || [408, 504].includes(error.status)) {
+        focusStatus.current = true;
+        reload();
+        setNotice({ error: { code: error.code === 'ORDER_CONFLICT' ? 'ORDER_CONFLICT' : 'orderUnknown' } });
+      } else {
+        setResult(result);
+        setNotice({ error });
+      }
+    } finally {
+      ordering.current = false;
+      setBusy(false);
+    }
+  }
+
   function goTo(page) {
     filter({ page });
     frame.current.scrollIntoView({ block: 'start' });
@@ -174,7 +215,7 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
     </section>
     <div className="site-frame" ref={frame}>
       <SiteTable items={result?.items ?? []} trashed={trashed} operations={operations} busy={busy}
-        selected={selected} setSelected={setSelected} onAction={actOn} onDetail={site => setDialog({ site })} fallback={fallback}>
+        onMove={sortable ? reorder : null} selected={selected} setSelected={setSelected} onAction={actOn} onDetail={site => setDialog({ site })} fallback={fallback}>
         <div className="site-tools">
           <div role="group" aria-label={t('status')} className="status-filters">
             {['all', 'pending', 'approved', 'deleted'].map(key =>
@@ -189,6 +230,7 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
         </div>
         <div className="site-bulk">
           <span>{t('selected', { count: selected.length })}</span>
+          {sortable && <small>{t('orderHint')}</small>}
           {operations.map(op => {
             const count = selectedFor(op).length;
             return <Button key={op} id={'bulk-' + op} disabled={busy || !count} className={'site-' + op}
