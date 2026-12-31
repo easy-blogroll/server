@@ -177,7 +177,7 @@
   "recoveryLogin": "Sign in with a recovery key",
   "recoveryIntro": "Enter the recovery key you saved when setting up two-step verification.",
   "verifyLogin": "Verify and sign in",
-  "passwordLogin": "Sign in with password",
+  "passwordLogin": "Sign in",
   "backLogin": "Back to sign in",
   "blogDeployment": "Blog deployment",
   "security": "Sign-in and security",

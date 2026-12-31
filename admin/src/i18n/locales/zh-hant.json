@@ -172,7 +172,7 @@
   "recoveryLogin": "使用復原金鑰登入",
   "recoveryIntro": "請輸入啟用兩步驟驗證時儲存的復原金鑰。",
   "verifyLogin": "驗證並登入",
-  "passwordLogin": "使用密碼登入",
+  "passwordLogin": "登入",
   "backLogin": "返回登入",
   "blogDeployment": "部落格部署",
   "security": "登入與安全",

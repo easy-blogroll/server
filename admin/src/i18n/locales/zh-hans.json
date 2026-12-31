@@ -172,7 +172,7 @@
   "recoveryLogin": "使用恢复密钥登录",
   "recoveryIntro": "请输入启用二次验证时保存的恢复密钥。",
   "verifyLogin": "验证并登录",
-  "passwordLogin": "使用密码登录",
+  "passwordLogin": "登录",
   "backLogin": "返回登录",
   "blogDeployment": "博客部署",
   "security": "登录与安全",
