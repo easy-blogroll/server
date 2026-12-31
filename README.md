@@ -48,7 +48,7 @@ Local startup applies pending migrations. Only the first installation generates 
 
 ### Docker
 
-For a published release, skip the build and replace the local image name `easy-blogroll` in the commands below with a versioned image such as `ghcr.io/easy-blogroll/server:1.0.0`. GitHub Container Registry and Docker Hub receive the same tags for Linux amd64 and arm64. See [Releases](#releases) for registry configuration.
+For a published release, skip the build and replace the local image name `easy-blogroll` in the commands below with `ghcr.io/easy-blogroll/<image>:1.0.0` or `docker.io/boris1993/<image>:1.0.0`. Both registries receive the same tags for Linux amd64 and arm64. See [Releases](#releases) for registry configuration.
 
 To build from source, run the following from the repository root. Put the server settings in an environment file and use a database address the container can reach.
 
@@ -139,11 +139,11 @@ The upstream repository releases the root package only. Keep it private on npm. 
 | Setting | Kind | Value |
 | --- | --- | --- |
 | `RELEASE_PLEASE_TOKEN` | Secret | GitHub token with read and write access to Contents, Issues and Pull requests for this repository |
-| `DOCKERHUB_REPOSITORY` | Variable | Existing Docker Hub repository in `namespace/repository` form |
-| `DOCKERHUB_USERNAME` | Variable | Docker Hub login with push access |
+| `DOCKERHUB_REPOSITORY` | Variable | Image name for both registries. For existing `namespace/repository` values, only `repository` is used. |
+| `DOCKERHUB_USERNAME` | Variable | Docker Hub login with push access to the `boris1993` namespace |
 | `DOCKERHUB_TOKEN` | Secret | Docker Hub access token with read and write access |
 
-GHCR uses the built-in GitHub token. Verify public visibility on both registries after the first push if anonymous pulls are intended.
+GHCR uses the built-in GitHub token. Ensure this repository can publish to the `easy-blogroll` organization. Verify public visibility on both registries after the first push if anonymous pulls are intended.
 
 Push Conventional Commits to `master`. After CI passes, Release Please maintains a release PR with the changelog, package version and release manifest. The empty initial manifest starts at `1.0.0`. Review migration compatibility and upgrade notes before merging. Merging the PR creates the Git tag and GitHub Release after checks pass. The workflow then checks the tagged package version, tests the amd64 container against disposable PostgreSQL and publishes both architectures. For example, `v1.2.3` publishes `1.2.3`, `1.2`, `1` and `latest` to both registries.
 
