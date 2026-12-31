@@ -182,7 +182,6 @@
   "enableShort": "启用",
   "passkeyHint": "使用设备上的指纹、面容或锁屏密码登录。",
   "registeredOn": "注册时间 {{date}}",
-  "optionalName": "留空会自动命名。",
   "removeDevice": "从登录设备中移除「{{name}}」？",
   "manualDeploy": "向所有已配置的 Webhook 发送部署请求？",
   "deliveryCount": "已发送 {{sent}} 个请求，{{failed}} 个失败。",

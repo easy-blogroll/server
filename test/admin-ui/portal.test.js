@@ -573,6 +573,40 @@ test('settings enroll an authenticator and require the current password for repl
   assert.ok(select('#setup-totp'));
 });
 
+test('registration prevents double clicks and recovers after dismissal, timeout and network errors', async t => {
+  const prompt = Promise.withResolvers();
+  globalThis.PublicKeyCredential = class {};
+  t.after(() => { delete globalThis.PublicKeyCredential; delete navigator.credentials; });
+  Object.defineProperty(navigator, 'credentials', { configurable: true, value: {
+    create: () => prompt.promise,
+  } });
+  let attempts = 0;
+  mockApi(t, (path, method) => {
+    if (method === 'GET') return settingsResponses[path];
+    if (++attempts === 3) throw new Error('offline');
+    return [200, { flowId: 'flow', publicKey: { challenge: 'AQ', user: { id: 'AQ' }, timeout: attempts === 1 ? 300000 : 0 } }];
+  });
+  await open('/admin/settings');
+  const add = select('#add-passkey');
+  await click('#add-passkey');
+  assert.equal(add.disabled, true);
+  assert.equal(add.dataset.loading, 'true');
+  await act(() => add.click());
+  assert.equal(attempts, 1);
+  await act(() => { prompt.reject(new DOMException('Dismissed', 'NotAllowedError')); });
+  assert.equal(select('#passkeys [role=alert]'), null);
+  assert.equal(add.disabled, false);
+  assert.equal(add.dataset.loading, 'false');
+  for (let retry = 0; retry < 2; retry++) {
+    await click('#add-passkey');
+    assert.ok(select('#passkeys [role=alert]'));
+    assert.equal(add.disabled, false);
+    assert.equal(add.dataset.loading, 'false');
+  }
+  assert.equal(attempts, 3);
+  assert.equal(select('.passkeys .device'), null);
+});
+
 test('Passkey creation sends the selected language and the serialized credential and lists the generated name', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const bytes = Uint8Array.of(1).buffer;
@@ -586,12 +620,12 @@ test('Passkey creation sends the selected language and the serialized credential
     create: async options => { assert.equal(options.publicKey.user.id.byteLength, 1); return credential; },
     get: async options => { assert.equal(options.publicKey.challenge.byteLength, 1); return credential; },
   } });
-  mockApi(t, (path, method, body) => {
+  mockApi(t, (path, method) => {
     if (method === 'GET') return settingsResponses[path];
     if (path === passkeys + '/options' || path === '/api/v1/login/passkey/options') {
       return [200, { flowId: 'key-flow', publicKey: { challenge: 'AQ', user: { id: 'AQ' } } }];
     }
-    if (path === passkeys && method === 'POST') return [201, { id: 1, name: body.name || 'Safari 通行密鑰', registeredAt: '2026-01-10T22:32:00Z' }];
+    if (path === passkeys && method === 'POST') return [201, { id: 1, name: 'Safari', registeredAt: '2026-01-10T22:32:00Z' }];
     if (path.endsWith('/login')) return [200, { username: 'owner' }];
     return [204];
   });
@@ -599,13 +633,13 @@ test('Passkey creation sends the selected language and the serialized credential
   await chooseLanguage('zh-hant');
   assert.equal(select('#add-passkey').parentElement.querySelector('input'), null);
   await click('#add-passkey');
-  await submit('#add-passkey-form', { name: '' });
+  assert.equal(select('[role=dialog]'), null);
   const { credential: registered, ...registration } = calls.at(-1).body;
   assert.equal(registered.response.attestationObject, 'AQ');
   assert.deepEqual(registration, { locale: 'zh-hant', flowId: 'key-flow' });
-  assert.equal(select('.passkeys .settings-item-name').textContent, 'Safari 通行密鑰');
+  assert.equal(select('.passkeys .settings-item-name').textContent, 'Safari');
   assertSettingsToast('passkeyAdded', 'zh-hant');
-  await click('[aria-label="移除 Safari 通行密鑰"]');
+  await click('[aria-label="移除 Safari"]');
   assert.ok(!calls.some(call => call.method === 'DELETE'));
   await click('#confirm-remove-passkey');
   assert.deepEqual(calls.at(-1), { path: passkeys + '/1', method: 'DELETE', body: undefined });
@@ -613,11 +647,10 @@ test('Passkey creation sends the selected language and the serialized credential
   assertSettingsToast('passkeyRemoved', 'zh-hant');
   assert.equal(document.activeElement, select('#add-passkey'));
   await click('#add-passkey');
-  await submit('#add-passkey-form', { name: ' Laptop ' });
-  assert.equal(calls.at(-1).body.name, 'Laptop');
+  assert.equal(Object.hasOwn(calls.at(-1).body, 'name'), false);
   assert.equal(select('.device time').dateTime, '2026-01-10T22:32:00Z');
   assert.match(select('.device time').textContent, /2026/);
-  await click('[aria-label="移除 Laptop"]');
+  await click('[aria-label="移除 Safari"]');
   const deletes = calls.filter(call => call.method === 'DELETE').length;
   await click('[role=alertdialog] .rs-modal-footer button:first-child');
   assert.equal(calls.filter(call => call.method === 'DELETE').length, deletes);

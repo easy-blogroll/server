@@ -182,7 +182,6 @@
   "enableShort": "啟用",
   "passkeyHint": "使用裝置上的指紋、臉孔或鎖定畫面密碼登入。",
   "registeredOn": "註冊時間 {{date}}",
-  "optionalName": "留白將自動命名。",
   "removeDevice": "從登入裝置中移除「{{name}}」？",
   "manualDeploy": "向所有已設定的 Webhook 傳送部署請求？",
   "deliveryCount": "已傳送 {{sent}} 個請求，{{failed}} 個失敗。",

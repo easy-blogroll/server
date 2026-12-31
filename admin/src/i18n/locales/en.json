@@ -187,7 +187,6 @@
   "enableShort": "Enable",
   "passkeyHint": "Sign in with your fingerprint, face or device PIN.",
   "registeredOn": "Registered on {{date}}",
-  "optionalName": "Leave blank to use an automatic name.",
   "removeDevice": "Remove “{{name}}” from your sign-in devices?",
   "manualDeploy": "Send a deployment request to every configured Webhook?",
   "deliveryCount": "Requests sent successfully: {{sent}}. Failed: {{failed}}.",

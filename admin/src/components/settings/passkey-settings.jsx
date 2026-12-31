@@ -57,7 +57,7 @@ export function PasskeySettings() {
   const [updatedKeys, setKeys] = useState(null);
   const keys = updatedKeys ?? list.data;
   const action = useAction();
-  const [adding, setAdding] = useState(false);
+  const registration = useAction();
   const [removing, setRemoving] = useState(null);
 
   useEffect(() => {
@@ -66,6 +66,15 @@ export function PasskeySettings() {
       addButton.current?.focus();
     }
   }, [removing, action.busy]);
+
+  function addPasskey() {
+    return registration.run(async () => {
+      const key = await registerPasskey(i18n.resolvedLanguage);
+      if (!key) return;
+      setKeys(current => [...(current ?? list.data), key]);
+      toast('passkeyAdded');
+    });
+  }
 
   function passkeyMissing() {
     setEditing(null);
@@ -77,28 +86,18 @@ export function PasskeySettings() {
 
   return <section id="passkeys">
     <div className="setting-row"><div><h3>{t('passkeys')}</h3><p>{t('passkeyHint')}</p></div>
-      <Button id="add-passkey" ref={addButton} appearance="primary" disabled={!keys || action.busy}
-        onClick={() => { action.clearMessage(); setAdding(true); }}>{t('addPasskey')}</Button></div>
+      <Button id="add-passkey" ref={addButton} appearance="primary" disabled={!keys || action.busy || registration.busy}
+        loading={registration.busy} onClick={addPasskey}>{t('addPasskey')}</Button></div>
+    <Feedback message={registration.message} />
     {list.error ? <SettingsLoadError {...list} /> : !keys && <SettingsPlaceholder rows={3} />}
     <div className="passkeys">{keys?.map(key => <div className="setting-row device" key={key.id}>
       <div><strong className="settings-item-name">{key.name}</strong>{key.registeredAt && <p><time dateTime={key.registeredAt}>{t('registeredOn', {
         date: new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(key.registeredAt)),
       })}</time></p>}</div>
-      <Button aria-label={t('renamePasskeyLabel', { name: key.name })} onClick={() => setEditing(key)}>{t('rename')}</Button>
-      <Button appearance="subtle" color="red" aria-label={t('remove') + ' ' + key.name}
+      <Button disabled={registration.busy} aria-label={t('renamePasskeyLabel', { name: key.name })} onClick={() => setEditing(key)}>{t('rename')}</Button>
+      <Button disabled={registration.busy} appearance="subtle" color="red" aria-label={t('remove') + ' ' + key.name}
         onClick={() => { action.clearMessage(); setRemoving(key); }}>{t('remove')}</Button>
     </div>)}</div>
-    {adding && <Modal open size="xs" onClose={action.busy ? undefined : () => setAdding(false)}>
-      <Modal.Header><Modal.Title>{t('addPasskey')}</Modal.Title></Modal.Header>
-      <form id="add-passkey-form" onSubmit={onForm(({ name }) => action.run(async () => {
-        const key = await registerPasskey(i18n.resolvedLanguage, name.trim());
-        setKeys(current => [...(current ?? list.data), key]);
-        setAdding(false);
-        toast('passkeyAdded');
-      }))}><Modal.Body><Field name="name" label={t('passkeyName')} required={false} autoFocus hint={t('optionalName')} />
-          <Feedback message={action.message} /></Modal.Body>
-        <Modal.Footer><Button onClick={() => setAdding(false)} disabled={action.busy}>{t('cancel')}</Button>
-          <Submit busy={action.busy}>{t('addPasskey')}</Submit></Modal.Footer></form></Modal>}
     {removing && <Modal open size="xs" role="alertdialog" onClose={action.busy ? undefined : () => setRemoving(null)}>
       <Modal.Header><Modal.Title>{t('remove')} {removing.name}</Modal.Title></Modal.Header>
       <Modal.Body><p>{t('removeDevice', { name: removing.name })}</p><Feedback message={action.message} /></Modal.Body>

@@ -35,17 +35,22 @@ export const webhooks = '/api/admin/v1/webhooks';
 
 async function passkeyCredential(path, prompt) {
   const { flowId, publicKey } = await request(path + '/options', 'POST', {});
+  const started = performance.now();
   try {
     const credential = await prompt({ optionsJSON: publicKey });
     return { flowId, credential };
   } catch (cause) {
+    // WebAuthn reports both dismissal and timeout as NotAllowedError.
+    if (path === passkeys && (cause.name === 'AbortError' ||
+      (cause.name === 'NotAllowedError' && performance.now() - started < publicKey.timeout))) return null;
     throw Object.assign(new Error('Passkey operation failed', { cause }), { code: 'passkeyError' });
   }
 }
 
-export async function registerPasskey(locale, name) {
+export async function registerPasskey(locale) {
   const credential = await passkeyCredential(passkeys, startRegistration);
-  return request(passkeys, 'POST', { ...credential, locale, ...(name ? { name } : {}) });
+  if (!credential) return null;
+  return request(passkeys, 'POST', { ...credential, locale });
 }
 
 export async function passkey() {
