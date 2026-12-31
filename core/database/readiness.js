@@ -4,6 +4,8 @@ import pg from 'pg';
 import { checkColumns, restore } from './structure.js';
 import mysqlSnapshot from '../../drizzle/mysql/meta/0000_snapshot.json' with { type: 'json' };
 import postgresSnapshot from '../../drizzle/postgres/meta/0000_snapshot.json' with { type: 'json' };
+import mysqlSiteOrder from '../../drizzle/mysql/meta/0001_snapshot.json' with { type: 'json' };
+import postgresSiteOrder from '../../drizzle/postgres/meta/0001_snapshot.json' with { type: 'json' };
 import mysqlHashes from '../../drizzle/mysql/hashes.json' with { type: 'json' };
 import mysqlJournal from '../../drizzle/mysql/meta/_journal.json' with { type: 'json' };
 import postgresHashes from '../../drizzle/postgres/hashes.json' with { type: 'json' };
@@ -11,7 +13,7 @@ import postgresJournal from '../../drizzle/postgres/meta/_journal.json' with { t
 
 export const migrationLedger = '__drizzle_migrations';
 
-const snapshots = { mysql: [mysqlSnapshot], postgres: [postgresSnapshot] };
+const snapshots = { mysql: [mysqlSnapshot, mysqlSiteOrder], postgres: [postgresSnapshot, postgresSiteOrder] };
 const hashes = { mysql: mysqlHashes, postgres: postgresHashes };
 const journals = { mysql: mysqlJournal, postgres: postgresJournal };
 const retryInstruction = 'Run db:migrate against this database before starting the service.';

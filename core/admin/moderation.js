@@ -3,6 +3,8 @@
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { HttpError, invalidField } from '../http.js';
 import { guard, locked, write } from './unit-of-work.js';
+import { publishedOrder } from '../database/site-order.js';
+import { assignPositions, lastPosition } from './site-positions.js';
 import { notFound } from './security.js';
 
 function positiveInteger(raw, field) {
@@ -56,9 +58,10 @@ export async function listSites(ctx) {
   const totals = orm.select(Object.fromEntries(Object.entries(categories).map(([key, condition]) =>
     [key, sql`COUNT(CASE WHEN ${condition} THEN 1 END)`.mapWith(Number).as(key + '_count')],
   ))).from(sites).where(matches).as('totals');
-  const pageRows = orm.select().from(sites).where(and(matches, categories[status])).orderBy(desc(sites.id))
+  const order = table => status === 'approved' ? publishedOrder(table) : [desc(table.id)];
+  const pageRows = orm.select().from(sites).where(and(matches, categories[status])).orderBy(...order(sites))
     .limit(limit).offset(offset).as('site');
-  const results = await orm.select().from(totals).leftJoin(pageRows, sql`true`).orderBy(desc(pageRows.id));
+  const results = await orm.select().from(totals).leftJoin(pageRows, sql`true`).orderBy(...order(pageRows));
   const counts = results[0].totals;
   const rows = results.map(result => result.site).filter(Boolean);
   const items = rows.map(row => {
@@ -110,8 +113,13 @@ export async function moderateSites(ctx, { action, ids }) {
   const changedCount = changed.length;
   if (!changedCount) return { changedCount, approvedListChanged: false };
   const changedIds = changed.map(row => row.id);
-  const changes = action === 'approve' ? { isApproved: true } : { deletedAt: action === 'delete' ? new Date(now) : null };
-  await write(ctx, orm.update(sites).set(changes).where(idList(ctx, sites.id, changedIds)));
+  if (action === 'approve') {
+    const last = await lastPosition(ctx);
+    await assignPositions(ctx, changedIds, changedIds.map((_, i) => last + i + 1), true);
+  } else {
+    const deletedAt = action === 'delete' ? new Date(now) : null;
+    await write(ctx, orm.update(sites).set({ deletedAt }).where(idList(ctx, sites.id, changedIds)));
+  }
   const approvedListChanged = action === 'approve' || changed.some(row => row.isApproved);
   if (approvedListChanged) {
     await write(ctx, orm.update(settings).set({ sitesRevision: sql`${settings.sitesRevision} + 1` }).where(eq(settings.id, 1)));

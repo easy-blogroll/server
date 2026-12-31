@@ -25,6 +25,31 @@ for (const [dialect, journal, hashes] of [['mysql', mysqlJournal, mysqlHashes], 
 
 for (const type of ['MYSQL', 'PG']) {
   const source = process.env[`TEST_${type}_URL`];
+  test(`${type} upgrades the baseline and backfills only approved sites including trash`, { skip: !source }, async t => {
+    const { env } = await freshDatabase(t, source);
+    const db = openDatabase(databaseConfig(env));
+    try {
+      await migrate(db);
+      const [baseline] = await migrationHistory(db);
+      await db.query('ALTER TABLE sites DROP COLUMN sort_order');
+      await assert.rejects(assertDatabaseReady(db), /Unexpected schema for sites.sort_order/);
+      await db.query(`DELETE FROM ${ledgerName(db)} WHERE created_at > ?`, [baseline.created_at]);
+      await assert.rejects(assertDatabaseReady(db), /migrations are incomplete/);
+      await db.query(`INSERT INTO sites (site_name, site_description, site_url, favicon_url, is_approved, deleted_at)
+        VALUES ('A', '', '/a', '', true, NULL), ('B', '', '/b', '', false, NULL),
+               ('C', '', '/c', '', true, CURRENT_TIMESTAMP), ('D', '', '/d', '', false, CURRENT_TIMESTAMP)`);
+      await migrate(db);
+      await assertDatabaseReady(db);
+      const orders = () => db.query('SELECT sort_order FROM sites ORDER BY id');
+      assert.deepEqual((await orders()).map(row => row.sort_order), [1, null, 3, null]);
+      await db.query('UPDATE sites SET sort_order = 4 WHERE id = 1');
+      await migrate(db);
+      assert.deepEqual((await orders()).map(row => row.sort_order), [4, null, 3, null]);
+    } finally {
+      await db.close();
+    }
+  });
+
   test(`${type} refuses an earlier deployment and preserves its webhook configuration`, { skip: !source }, async t => {
     const { env } = await freshDatabase(t, source);
     const db = openDatabase(databaseConfig(env));

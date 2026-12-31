@@ -21,6 +21,7 @@ export const sites = pgTable('sites', {
   siteUrl: exactText('site_url').notNull().unique('sites_site_url_key'),
   faviconUrl: exactText('favicon_url').notNull(),
   isApproved: boolean('is_approved').notNull().default(false),
+  sortOrder: integer('sort_order'),
   createdAt: instant('created_at').notNull().default(sql`now()`),
   deletedAt: instant('deleted_at'),
 }, t => [

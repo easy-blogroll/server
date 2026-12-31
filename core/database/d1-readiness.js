@@ -1,6 +1,6 @@
 'use strict';
 
-import snapshot from '../../drizzle/d1/meta/0000_snapshot.json' with { type: 'json' };
+import snapshot from '../../drizzle/d1/meta/0001_snapshot.json' with { type: 'json' };
 import journal from '../../drizzle/d1/meta/_journal.json' with { type: 'json' };
 import { checkColumns, restore } from './structure.js';
 

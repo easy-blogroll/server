@@ -43,8 +43,12 @@ appendFileSync(process.env.BLOGROLL_WRANGLER_LOG, JSON.stringify({ args, configP
 if (args[1] === 'execute') {
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(process.env.TEST_D1_SQL, 'utf8'));
-  db.exec("CREATE TABLE d1_migrations(id INTEGER, name TEXT); INSERT INTO d1_migrations VALUES(1, '0000_baseline.sql')");
+  const directory = process.env.TEST_D1_MIGRATIONS;
+  db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY, name TEXT)');
+  for (const { tag } of JSON.parse(readFileSync(directory + '/meta/_journal.json', 'utf8')).entries) {
+    db.exec(readFileSync(directory + '/' + tag + '.sql', 'utf8'));
+    db.prepare('INSERT INTO d1_migrations(name) VALUES (?)').run(tag + '.sql');
+  }
   if (process.env.TEST_D1_DAMAGED) db.exec('DELETE FROM admins');
   console.log(JSON.stringify(args[args.indexOf('--command') + 1].split('; ').map(sql => ({ results: db.prepare(sql).all() }))));
 }
@@ -61,7 +65,7 @@ if (args[1] === 'migrations') process.exitCode = Number(process.env.BLOGROLL_WRA
       ...env,
       PATH: [stubDir, env.PATH].join(delimiter),
       BLOGROLL_WRANGLER_LOG: logPath,
-      TEST_D1_SQL: join(repository, 'drizzle/d1/0000_baseline.sql'),
+      TEST_D1_MIGRATIONS: join(repository, 'drizzle/d1'),
       ...variables,
     },
     encoding: 'utf8',

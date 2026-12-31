@@ -2,6 +2,7 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
+import { publishedOrder } from '../database/site-order.js';
 import { errorResponse, HttpError } from '../http.js';
 
 const digest = value => createHash('sha256').update(value).digest();
@@ -44,7 +45,7 @@ export function approvedSites(database, env) {
         revision: settings.sitesRevision, id: sites.id, siteName: sites.siteName,
         siteDescription: sites.siteDescription, siteUrl: sites.siteUrl, faviconUrl: sites.faviconUrl,
       }).from(settings).leftJoin(sites, and(eq(sites.isApproved, true), isNull(sites.deletedAt)))
-        .where(eq(settings.id, 1)).orderBy(sites.id));
+        .where(eq(settings.id, 1)).orderBy(...publishedOrder(sites)));
     const revision = rows[0].revision;
     const sites = rows.filter(row => row.id !== null).map(row => ({
       siteName: row.siteName, siteDescription: row.siteDescription,

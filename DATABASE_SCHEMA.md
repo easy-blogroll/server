@@ -1,4 +1,4 @@
-# Database schema v1
+# Database schema v2
 
 MySQL (InnoDB), PostgreSQL and Cloudflare D1 (SQLite) implement the same logical schema.
 The wire format is defined in [APIS.md](APIS.md).
@@ -28,12 +28,13 @@ D1 represents generated IDs as SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, text 
 
 | Column             | Type                       | Constraints and meaning                                                                           |
 |--------------------|----------------------------|---------------------------------------------------------------------------------------------------|
-| `id`               | Generated ID               | Primary key. Public list order is ascending `id`.                                                 |
+| `id`               | Generated ID               | Primary key. Breaks ties in display order.                                                      |
 | `site_name`        | Text                       | Trimmed, nonempty, single line. API `siteName`.                                                   |
 | `site_description` | Text                       | Trimmed, single line, may be empty. API `siteDescription`.                                                    |
 | `site_url`         | URL, up to 2048 bytes      | Identity is the entire case-sensitive UTF-8 byte sequence. API `siteUrl`. |
 | `favicon_url`      | URL, up to 2048 bytes      | Case-sensitive and may be empty. Multiple sites may share it. API `faviconUrl`.            |
 | `is_approved`      | Boolean                    | Default `false`. Preserved through delete and restore.                                            |
+| `sort_order`       | Integer, nullable          | Saved position for approved sites. Pending sites have no position. |
 | `created_at`       | UTC instant                | Time of public submission or import. Preserved through moderation. |
 | `deleted_at`       | UTC instant, nullable      | Default `NULL`. Set once on transition to trash.                                                  |
 
@@ -69,7 +70,13 @@ For example, `https://EXAMPLE.com` and `https://example.com/` normalize to the s
 Return `is_approved` as `isApproved` even for trash entries in the admin list.
 Expose the time of deletion as `deletedAt`.
 
-Index `(deleted_at, is_approved, id)` for the public list and for scans of the trash by deletion time.
+Order the published list and approved admin view by `COALESCE(sort_order, id), id` ascending.
+Migration `0001_site_order` copies `id` to `sort_order` for every approved row, including trash, preserving the published order.
+The nullable column and ID fallback support approvals and imports written by a previous release during deployment.
+Append new approvals in ascending ID order and imports in source order after the highest approved position, including trash.
+Deleting and restoring a site preserve its position.
+
+Index `(deleted_at, is_approved, id)` for status filtering and for scans of the trash by deletion time.
 At this project's scale, paginated substring search can scan matching rows.
 
 - Approve sets `is_approved = true` on live rows.
@@ -90,8 +97,8 @@ At this project's scale, paginated substring search can scan matching rows.
 | `id`               | Small integer  | Primary key constrained to `1`. Seed this row during migration. |
 | `sites_revision`   | 64-bit integer | Nonnegative, default `0`. Version of the published list.        |
 
-Increment `sites_revision` once in the site transaction if its published membership changes.
-A batch containing only previously approved live sites leaves the revision unchanged, as does a rollback.
+Increment `sites_revision` once in the site transaction if the published membership or order changes.
+An approval batch containing only previously approved live sites leaves the revision unchanged, as does a rollback.
 After commit invalidate the old cache entry before exposing the deployment prompt.
 Authenticate every generator request before cache access.
 A single service process handling all readers and writers can serve hits from memory.
@@ -265,7 +272,7 @@ Migration requires the recorded timestamps and hashes to match a prefix of the b
 
 After running Drizzle Kit above, review each new SQL file. Remove fixed schema qualifiers, including any generated `"public".` prefix in foreign keys. For example, use `REFERENCES "admins"("id")`. Leave schema creation and `search_path` selection to the runner.
 
-Register the generated snapshot for each version in [readiness.js](core/database/readiness.js) or update the [D1 snapshot import](core/database/d1-adapter.js). For MySQL and PostgreSQL, add each new journal tag and the lowercase SHA-256 digest of its final SQL file to the corresponding [MySQL](drizzle/mysql/hashes.json) or [PostgreSQL](drizzle/postgres/hashes.json) hash map. Run these checks from the repository root, replacing the example filename with the new migration. Set `TEST_PG_URL` to include live database checks.
+Register the generated snapshot for each version in [readiness.js](core/database/readiness.js) or update the [D1 snapshot import](core/database/d1-readiness.js). For MySQL and PostgreSQL, add each new journal tag and the lowercase SHA-256 digest of its final SQL file to the corresponding [MySQL](drizzle/mysql/hashes.json) or [PostgreSQL](drizzle/postgres/hashes.json) hash map. Run these checks from the repository root, replacing the example filename with the new migration. Set `TEST_PG_URL` to include live database checks.
 
 ```sh
 shasum -a 256 drizzle/postgres/0000_baseline.sql

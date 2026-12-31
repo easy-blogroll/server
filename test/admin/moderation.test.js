@@ -87,8 +87,8 @@ for (const type of ['MYSQL', 'PG']) {
         assert.deepEqual(await published(instance), ['Summer']);
       }
       await operation('POST', 'site/approve', { ids: [2, 1] }, [1, true]);
-      assert.deepEqual(await published(), ['Spring', 'Summer']);
-      assert.deepEqual(await published(peer), ['Spring', 'Summer']);
+      assert.deepEqual(await published(), ['Summer', 'Spring']);
+      assert.deepEqual(await published(peer), ['Summer', 'Spring']);
       await operation('PATCH', 'site/approve/1', undefined, [0, false]);
       await operation('POST', 'site/approve', { ids: [1, 2] }, [0, false]);
       assert.equal(await rev(), 1n);
@@ -98,14 +98,14 @@ for (const type of ['MYSQL', 'PG']) {
       await error('DELETE', 'site?ids=1&ids=1', undefined, 400, 'INVALID_FORMAT');
       await error('PATCH', 'site/restore/2147483648', undefined, 404, 'NOT_FOUND');
       assert.equal(await rev(), 1n);
-      assert.deepEqual(await published(), ['Spring', 'Summer']);
+      assert.deepEqual(await published(), ['Summer', 'Spring']);
 
       // A real failure after row updates must roll back the rows and leave warmed caches valid.
       await db.query('UPDATE settings SET sites_revision = 9223372036854775807');
-      assert.deepEqual(await published(), ['Spring', 'Summer']);
+      assert.deepEqual(await published(), ['Summer', 'Spring']);
       await error('DELETE', 'site?ids=1&ids=2', undefined, 500, 'INTERNAL_ERROR');
       assert.equal(await rev(), 9223372036854775807n);
-      assert.deepEqual(await published(), ['Spring', 'Summer']);
+      assert.deepEqual(await published(), ['Summer', 'Spring']);
       await db.query('UPDATE settings SET sites_revision = 1');
       await operation('DELETE', 'site?ids=1&ids=2', undefined, [2, true]);
       assert.deepEqual(await published(), []);
@@ -114,7 +114,7 @@ for (const type of ['MYSQL', 'PG']) {
       assert.equal(trashed.find(s => s.id === 2).deletedAt, new Date(now).toISOString());
       await operation('PATCH', 'site/restore', { ids: [1, 2] }, [2, true]);
       await operation('PATCH', 'site/restore/1', undefined, [0, false]);
-      assert.deepEqual(await published(), ['Spring', 'Summer']);
+      assert.deepEqual(await published(), ['Summer', 'Spring']);
       await save('Pending', 'Later', 'p', false, null);
       await operation('DELETE', 'site/4', undefined, [1, false]);
       await operation('PATCH', 'site/restore/4', undefined, [1, false]);

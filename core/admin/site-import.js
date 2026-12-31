@@ -2,6 +2,7 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { parseLinkgridImport } from './linkgrid-import.js';
+import { lastPosition } from './site-positions.js';
 import { guard, write } from './unit-of-work.js';
 
 async function insertMySql({ orm, schema: { sites } }, records) {
@@ -31,9 +32,9 @@ async function insertD1(ctx, records) {
   // Verify both halves of the snapshot before the batch writes or reports a skip.
   if (existing.size) guard(ctx, sql`(SELECT count(*) FROM ${sites} WHERE ${membership([...existing])}) = ${existing.size}`);
   if (fresh.length) guard(ctx, sql`NOT EXISTS (SELECT 1 FROM ${sites} WHERE ${membership([...inserted])})`);
-  // Six bound columns per row, at most 100 parameters per D1 statement.
-  for (let i = 0; i < fresh.length; i += 16) {
-    await write(ctx, orm.insert(sites).values(fresh.slice(i, i + 16)));
+  // Seven bound columns per row, at most 100 parameters per D1 statement.
+  for (let i = 0; i < fresh.length; i += 14) {
+    await write(ctx, orm.insert(sites).values(fresh.slice(i, i + 14)));
   }
   return inserted;
 }
@@ -45,7 +46,8 @@ export async function importSites(ctx, body) {
   for (const site of rows) {
     if (!candidates.has(site.siteUrl)) candidates.set(site.siteUrl, { ...site, isApproved: true, createdAt: new Date(ctx.now) });
   }
-  const records = [...candidates.values()];
+  const last = await lastPosition(ctx);
+  const records = [...candidates.values()].map((site, i) => ({ ...site, sortOrder: last + i + 1 }));
   let inserted;
   if (ctx.dialect === 'd1') inserted = await insertD1(ctx, records);
   else if (ctx.dialect === 'mysql') inserted = await insertMySql(ctx, records);

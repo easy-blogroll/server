@@ -101,7 +101,7 @@ Set `BLOGROLL_SITES_LIMIT_PER_MINUTE` to change that limit.
 The service generates and persists its build secret. Copy it from Settings into `BLOGROLL_BUILD_SECRET` in the Hexo build environment. The build reads it at generation time.
 A reset makes the old secret invalid for subsequent requests, including requests to other instances with a warm published list.
 
-Return `200` with a bare array of approved, non-deleted sites in ascending database ID order.
+Return `200` with a bare array of approved, non-deleted sites in the saved display order, with ascending ID as a tie-breaker.
 An empty result is `[]`.
 Each element contains exactly the four fields consumed by the plugin.
 
@@ -175,7 +175,7 @@ Trim `q` and match it as a literal substring of the site name, description or si
 Ignore case for text search.
 `%` and `_` are literal characters.
 Apply `q` first and report matching counts for all four categories in `counts`. The `all` count excludes deleted sites. Set `total` to the count for the selected status before paginating. Imported sites use their insertion time for `createdAt`.
-Order by ID descending.
+For `approved`, apply the public display order before pagination. Other categories retain descending ID order.
 An out-of-range page returns an empty `items` array and the filtered `total`.
 Each item includes the four public site fields plus `id`, effective `status`, boolean `isApproved`, UTC creation timestamp `createdAt` and nullable `deletedAt`.
 For a deleted item, `status` is `deleted` and `deletedAt` gives the deletion time.
@@ -241,7 +241,7 @@ Single and bulk approval are idempotent.
 A batch of live pending and approved sites approves only the pending rows.
 Deleting an already deleted site or restoring a live site also succeeds with no change.
 Repeated deletion preserves the original deletion time.
-Restoration clears only `deleted_at`.
+New approvals append in ascending ID order. Imports append in source order. Repeated approvals retain their positions. Restoration clears only `deleted_at`, preserving the original display position.
 
 `POST /api/admin/v1/site/purge` takes `{"ids":[12,15]}` for one or more distinct positive IDs. All rows must be in the trash. A missing row returns `404 NOT_FOUND` and an active row returns `409 SITE_NOT_DELETED`. Failure leaves all rows intact. Success permanently removes the rows, frees their URLs and returns `200 {"changedCount":2,"approvedListChanged":false}` for this example. It leaves the public revision and pending deployment prompt unchanged.
 

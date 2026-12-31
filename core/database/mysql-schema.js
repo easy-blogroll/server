@@ -31,6 +31,7 @@ export const sites = mysqlTable('sites', {
   siteUrl: url('site_url').unique('sites_site_url_key'),
   faviconUrl: url('favicon_url'),
   isApproved: boolean('is_approved').notNull().default(false),
+  sortOrder: int('sort_order'),
   createdAt: instant('created_at').notNull().default(sql`CURRENT_TIMESTAMP(6)`),
   deletedAt: instant('deleted_at'),
 }, t => [

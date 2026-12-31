@@ -31,6 +31,10 @@ test('D1 readiness requires the Wrangler ledger, expected migration, tables and 
   db.exec("INSERT INTO d1_migrations VALUES (1, '0000_admin_portal.sql')");
   await assert.rejects(assertD1Ready(database), /history is incomplete/);
   db.exec("UPDATE d1_migrations SET name = '0000_baseline.sql'");
+  await assert.rejects(assertD1Ready(database), /history is incomplete/);
+  db.exec("INSERT INTO d1_migrations VALUES (2, '0001_site_order.sql')");
+  await assert.rejects(assertD1Ready(database), /Unexpected schema for sites.sort_order/);
+  db.exec(readMigration('0001_site_order'));
   db.exec('CREATE TABLE unrelated (id integer)');
   await assertD1Ready(database);
   db.exec('ALTER TABLE webhooks RENAME COLUMN url TO old_url');
@@ -47,6 +51,17 @@ test('D1 readiness requires the Wrangler ledger, expected migration, tables and 
   await assert.rejects(assertD1Ready(database), /installation is incomplete/);
   db.exec('DROP TABLE webhooks');
   await assert.rejects(assertD1Ready(database), /webhooks is missing/);
+});
+
+test('D1 migration preserves the ID order of approved sites including trash', t => {
+  const db = memory(t);
+  db.exec(baseline);
+  db.exec(`INSERT INTO sites (site_name, site_description, site_url, favicon_url, is_approved, deleted_at)
+    VALUES ('A', '', '/a', '', 1, NULL), ('B', '', '/b', '', 0, NULL),
+           ('C', '', '/c', '', 1, 123), ('D', '', '/d', '', 0, 123)`);
+  db.exec(readMigration('0001_site_order'));
+  const rows = db.prepare('SELECT sort_order FROM sites ORDER BY id').all();
+  assert.deepEqual(rows.map(row => row.sort_order), [1, null, 3, null]);
 });
 
 test('fresh D1 installations get independent keys and canonical base64url build secrets', t => {

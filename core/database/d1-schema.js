@@ -31,6 +31,7 @@ export const sites = sqliteTable('sites', {
   siteUrl: text('site_url').notNull().unique('sites_site_url_key'),
   faviconUrl: text('favicon_url').notNull(),
   isApproved: boolean('is_approved').notNull().default(false),
+  sortOrder: integer('sort_order'),
   createdAt: instant('created_at').notNull().default(sql`(CAST(round(unixepoch('subsec') * 1000) AS INTEGER))`),
   deletedAt: instant('deleted_at'),
 }, t => [
