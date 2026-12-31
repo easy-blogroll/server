@@ -134,10 +134,11 @@ To also exercise the Cloudflare runtime with local D1, build the admin UI and se
 
 ## Releases
 
-The upstream repository releases the root package only. Keep it private on npm. Before the first push to `master` with this workflow, enable **Allow GitHub Actions to create and approve pull requests** under **Settings → Actions → General**. Allow the workflow to publish packages to the organization. In **Settings → Secrets and variables → Actions**, configure the following repository settings.
+The upstream repository releases the root package only. Keep it private on npm. Allow the workflow to publish packages to the organization. Before pushing to `master`, configure these repository settings under **Settings → Secrets and variables → Actions**.
 
 | Setting | Kind | Value |
 | --- | --- | --- |
+| `RELEASE_PLEASE_TOKEN` | Secret | GitHub token with read and write access to Contents, Issues and Pull requests for this repository |
 | `DOCKERHUB_REPOSITORY` | Variable | Existing Docker Hub repository in `namespace/repository` form |
 | `DOCKERHUB_USERNAME` | Variable | Docker Hub login with push access |
 | `DOCKERHUB_TOKEN` | Secret | Docker Hub access token with read and write access |
