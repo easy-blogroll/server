@@ -48,7 +48,9 @@ Local startup applies pending migrations. Only the first installation generates 
 
 ### Docker
 
-Build and run the image from the repository root. Put the server settings in an environment file and use a database address the container can reach.
+For a published release, skip the build and replace the local image name `easy-blogroll` in the commands below with a versioned image such as `ghcr.io/easy-blogroll/server:1.0.0`. GitHub Container Registry and Docker Hub receive the same tags for Linux amd64 and arm64. See [Releases](#releases) for registry configuration.
+
+To build from source, run the following from the repository root. Put the server settings in an environment file and use a database address the container can reach.
 
 ```sh
 docker build -f docker/Dockerfile -t easy-blogroll .
@@ -129,3 +131,19 @@ CI requires 80% aggregate branch coverage across application modules loaded by t
 To include the real database integration tests, set `TEST_MYSQL_URL` and `TEST_PG_URL` for disposable database instances. The test users need permission to create and drop isolated test databases. The PostgreSQL test user must also be able to create and drop temporary login roles.
 
 To also exercise the Cloudflare runtime with local D1, build the admin UI and set `TEST_WRANGLER` to the absolute path to `cloudflare/node_modules/.bin/wrangler` before running the suite.
+
+## Releases
+
+The upstream repository releases the root package only. Keep it private on npm. Before the first push to `master` with this workflow, enable **Allow GitHub Actions to create and approve pull requests** under **Settings → Actions → General**. Allow the workflow to publish packages to the organization. In **Settings → Secrets and variables → Actions**, configure the following repository settings.
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `DOCKERHUB_REPOSITORY` | Variable | Existing Docker Hub repository in `namespace/repository` form |
+| `DOCKERHUB_USERNAME` | Variable | Docker Hub login with push access |
+| `DOCKERHUB_TOKEN` | Secret | Docker Hub access token with read and write access |
+
+GHCR uses the built-in GitHub token. Verify public visibility on both registries after the first push if anonymous pulls are intended.
+
+Push Conventional Commits to `master`. After CI passes, Release Please maintains a release PR with the changelog, package version and release manifest. The empty initial manifest starts at `1.0.0`. Review migration compatibility and upgrade notes before merging. Merging the PR creates the Git tag and GitHub Release after checks pass. The workflow then checks the tagged package version, tests the amd64 container against disposable PostgreSQL and publishes both architectures. For example, `v1.2.3` publishes `1.2.3`, `1.2`, `1` and `latest` to both registries.
+
+A GitHub Release can exist before both image pushes finish. If publication fails, correct the cause and re-run failed jobs or use **Actions → Release server → Run workflow** on `master` to rebuild the latest stable release. This can replace a partially published image. Older releases cannot move the floating tags back.
