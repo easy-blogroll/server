@@ -300,7 +300,11 @@ test('settings reveal, copy, hide and reset the build secret only on request', a
   assert.equal(field.value, '');
   assert.equal(field.placeholder, '••••••••');
   assert.equal(field.readOnly, true);
-  assert.equal(field.nextElementSibling.id, 'show-secret');
+  const reveal = field.nextElementSibling;
+  assert.equal(reveal.id, 'show-secret');
+  assert.equal(reveal.dataset.appearance, 'subtle');
+  assert.equal(reveal.getAttribute('aria-controls'), field.id);
+  assert.equal(reveal.getAttribute('aria-label'), messages('en').show);
   assert.ok(!calls.some(call => call.path === path));
   assert.equal(select('#copy-secret').disabled, false);
   await click('#copy-secret');
@@ -312,6 +316,7 @@ test('settings reveal, copy, hide and reset the build secret only on request', a
   assert.equal(select('#settings-toasts .rs-toast-container-bottom-end .rs-message[role=status]').textContent, messages('en').copied);
   await click('#show-secret');
   assert.equal(field.type, 'text');
+  assert.equal(reveal.getAttribute('aria-label'), messages('en').hide);
   assert.equal(field.value, current);
   await click('#copy-secret');
   assert.equal(copied, current);
