@@ -714,6 +714,9 @@ test('Passkey rename validates the name, keeps failed changes editable, and upda
   const names = [...document.querySelectorAll('.passkeys .settings-item-name')].map(item => item.textContent);
   assert.deepEqual(names, ['Work laptop', 'Phone']);
   assertSettingsToast('passkeyRenamed');
+  await chooseLanguage('zh-hans');
+  await click('[aria-label="移除 Work laptop"]');
+  assert.equal(select('[role=alertdialog] p').textContent, '移除通行密钥「Work laptop」？');
 });
 
 for (const method of ['PATCH', 'DELETE']) {

@@ -187,7 +187,7 @@
   "enableShort": "Enable",
   "passkeyHint": "Sign in with your fingerprint, face or device PIN.",
   "registeredOn": "Registered on {{date}}",
-  "removeDevice": "Remove “{{name}}” from your sign-in devices?",
+  "removeDevice": "Remove passkey “{{name}}”?",
   "manualDeploy": "Send a deployment request to every configured Webhook?",
   "deliveryCount": "Requests sent successfully: {{sent}}. Failed: {{failed}}.",
   "ADMIN_PASSWORD_NOT_CONFIGURED": "Set BLOGROLL_ADMIN_PASSWORD on your deployment platform.",
