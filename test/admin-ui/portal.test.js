@@ -1023,7 +1023,9 @@ test('moderation selection follows the visible page and clears on pagination, fi
   await open('/admin');
   await click('#select-site-3');
   assert.equal(select('#select-page').indeterminate, true);
+  assert.equal(select('#site-limit').textContent.trim(), '10');
   await change('site-limit', '20');
+  assert.equal(select('#site-limit').textContent.trim(), '20');
   assert.equal(select('#bulk-delete').disabled, true);
   await click('#select-page');
   assert.equal(select('#select-site-3').checked, true);

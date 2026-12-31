@@ -242,7 +242,7 @@ export function Sites({ busy, setBusy, importing, onCloseImport, onPublishedChan
         <span aria-live="polite">{t('siteRange', {
           start: result.total ? (page - 1) * limit + 1 : 0, end: Math.min(page * limit, result.total), total: result.total,
         })}</span>
-        <SelectPicker id="site-limit" aria-label={t('pageSize')} label={t('pageSize')} value={limit} disabled={busy} placement="autoVerticalEnd"
+        <SelectPicker id="site-limit" aria-label={t('pageSize')} value={limit} disabled={busy} placement="autoVerticalEnd"
           searchable={false} cleanable={false} responsive={false} renderValue={value => String(value)}
           data={[10, 20, 50, 100].map(size => ({ value: size, label: String(size) }))}
           onChange={limit => filter({ limit })} />
