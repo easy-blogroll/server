@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/easy-blogroll/server/compare/v1.0.0...v1.1.0) (2027-01-02)
+
+
+### Features
+
+* **admin:** configure and test blogroll request notifications in settings ([072dcc0](https://github.com/easy-blogroll/server/commit/072dcc06deafc95445bae5829e8b2e89f83bff27))
+* **db:** migrate and verify singleton notification settings across all engines ([463b91f](https://github.com/easy-blogroll/server/commit/463b91f45c6c844de1ca417e036ef6796efdd7ed))
+* **server:** deliver submission notifications and support authenticated draft tests ([b13a90a](https://github.com/easy-blogroll/server/commit/b13a90a48176c255035026b95733f4d1208a456c))
+
+
+### Bug Fixes
+
+* **notifications:** keep older deliveries from restoring cleared warnings ([93fcd88](https://github.com/easy-blogroll/server/commit/93fcd88b6912320f0d1b12184617fa117f55b1b5))
+
 ## 1.0.0 (2026-12-31)
 
 
