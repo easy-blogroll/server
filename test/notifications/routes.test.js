@@ -110,7 +110,19 @@ for (const [engine, source] of Object.entries({ MYSQL: process.env.TEST_MYSQL_UR
       assert.equal((await trial(telegram)).status, 204);
       assert.equal((await trial(bark)).status, 204);
       assert.deepEqual(await status(), failure);
+      const olderSubmission = Promise.withResolvers();
+      const dispatched = Promise.withResolvers();
+      respond = () => {
+        dispatched.resolve();
+        return olderSubmission.promise;
+      };
+      await submit('before-recovery');
+      await dispatched.promise;
+      respond = () => Response.json({ code: 200 });
       assert.equal((await trial({ ...bark, locale: 'en' })).status, 204);
+      assert.equal((await status()).lastErrorCode, null);
+      olderSubmission.resolve(Response.json({ code: 400 }));
+      await drain();
       assert.equal((await status()).lastErrorCode, null);
 
       const testStarted = Promise.withResolvers();

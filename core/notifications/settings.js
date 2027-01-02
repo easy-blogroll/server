@@ -72,7 +72,11 @@ export function beginDelivery(database) {
 
 export function recordDelivery(database, revision, code, previousErrorAt) {
   return database.withConnection(({ orm, schema: { notificationSettings: table } }) => orm.update(table)
-    .set({ lastErrorCode: code, lastErrorAt: code ? new Date() : null })
+    .set({
+      lastErrorCode: code, lastErrorAt: code ? new Date() : null,
+      // A matching test that clears a warning supersedes older submissions still in flight.
+      revision: previousErrorAt ? sql`${table.revision} + 1` : undefined,
+    })
     .where(and(eq(table.id, 1), eq(table.revision, revision), eq(table.enabled, true),
       previousErrorAt ? eq(table.lastErrorAt, previousErrorAt) : undefined)));
 }
