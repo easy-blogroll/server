@@ -2,6 +2,7 @@
 
 import { noContent, HttpError, readJson } from '../http.js';
 import { adminUnit, withAction } from './unit-of-work.js';
+import { testNotification } from './notifications.js';
 import { dispatch } from './webhooks.js';
 import { resolveAction } from './actions.js';
 import { authenticateSession, currentCredential, login, loginOptions, logout, sessionContext, sessionToken } from './sessions.js';
@@ -94,6 +95,7 @@ export function adminRoutes(database, { prepare, adminPassword, now: clock = Dat
     });
     if (result instanceof HttpError) throw result;
     if (result.publishedChanged) invalidateSites();
+    if (result.notificationTest) return testNotification(database, result.notificationTest, fetch);
     if (result.deployment) return dispatch(result.deployment, fetch);
     return result.response ?? result;
   };

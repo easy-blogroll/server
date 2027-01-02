@@ -122,7 +122,7 @@ The singleton must be present before startup. Keep existing configuration on res
 | `notification_channel` | Nullable channel identifier (`bark`, `dingtalk_bot` or `telegram_bot`). |
 | `channel_params` | Nullable text containing a versioned JSON object for the selected channel only. It includes plaintext credentials. Protect database access and backups. |
 | `notification_locale` | Portal locale at save time (`en`, `zh-hans` or `zh-hant`). Initially null. |
-| `revision` | Integer starting at zero. Increment on configuration writes. Match this revision when recording delivery outcomes so a previous configuration cannot overwrite the current state. |
+| `revision` | Integer starting at zero. Increment on configuration writes and when starting a delivery for a new submission. Match this revision when recording outcomes so older requests cannot overwrite newer results. |
 | `last_error_code`, `last_error_at` | Nullable safe error code and UTC timestamp of the unresolved delivery failure. No response body or delivery history. |
 
 ## `installation_secrets`

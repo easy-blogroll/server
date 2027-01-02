@@ -122,6 +122,12 @@ Follow the [plugin installation instructions](https://github.com/easy-blogroll/h
 
 In the admin portal, open **Settings → Build secret**, then click **Show** and **Copy**. Paste the value into a secret named `BLOGROLL_BUILD_SECRET` in your Hexo build environment. On GitHub Actions, add it under **Settings → Secrets and variables → Actions** and pass it to the build step as `BLOGROLL_BUILD_SECRET`. Run `pnpm exec hexo generate --bail` with that environment variable available to Hexo. Keep the key out of the theme configuration and published files. If you reset the key, copy the new value before building again.
 
+## Submission notifications
+
+Open **Settings → Blogroll request notifications** to configure one Bark, DingTalk or Telegram destination. The server sends the site name, URL and description to that destination after accepting a public submission. A test uses the current form without saving. Click **Save changes** to apply the settings. Delivery runs in the background without retries. Check the admin portal for delivery warnings.
+
+Only grant administrator access to someone trusted to choose outbound network destinations. Bark and DingTalk allow private addresses and custom ports. Use HTTPS or a trusted local network. Database backups and the authenticated settings response contain plaintext credentials. Protect them accordingly. See the [notification API](APIS.md#submission-notifications).
+
 ## Run tests
 
 From the repository root, run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm build` and `pnpm test:coverage`.

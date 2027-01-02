@@ -87,6 +87,8 @@ The preflight and every submit response include `Access-Control-Allow-Origin: *`
    A favicon can be shared by multiple sites.
    If the database rejects an oversized URL, return `400 TOO_MANY_BYTES` with `params.max: 2048` for that field. [URL storage limits](DATABASE_SCHEMA.md#sites)
 
+5. After a successful insert, dispatch one [notification](#submission-notifications) in the background if enabled. Send the normalized name, URL and description. Skip rejected requests, duplicate URLs, owner imports and moderation. Delivery errors never change the submission response or its committed state. There is no automatic retry.
+
 Before sending, the form rejects the target linkgrid delimiter in any of the four site fields.
 It uses the default pipe character when it cannot detect a delimiter.
 After submission the form shows the outcome and resets the widget on every attempt.
@@ -334,6 +336,31 @@ Deleting or renaming a passkey frees its number without changing existing names.
 The optional locale controls generated names and accepts `en`, `zh-hans`, or `zh-hant`. The default is `en`.
 The AAGUID, browser and platform information serve only to generate the display name.
 The [bundled catalog](core/admin/passkey-provider-names.json) uses selected names from [FIDO display metadata](https://fidoalliance.org/metadata/) and the [community AAGUID snapshot](https://github.com/passkeydeveloper/passkey-authenticator-aaguids/blob/40e05b79b656d89798e41a0b6ed74eb37f2542f5/combined_aaguid.json). Registration resolves names locally.
+
+## Submission notifications
+
+The following paths are relative to `/api/admin/v1/settings/notifications`. Require a valid administrator session and the usual same-origin checks for writes. Responses are private and marked `no-store`.
+
+| Request | Result |
+| --- | --- |
+| `GET` | `200` with `enabled`, `channel`, `params`, `locale`, `issue`, `lastErrorCode` and `lastErrorAt`. Returns saved credentials in plain text even when disabled. An unconfigured installation returns false, null channel and locale, and empty parameters. |
+| `GET /status` | `200` with only `{"enabled":false}` when off. When enabled, includes `issue`, `lastErrorCode` and `lastErrorAt`. Local validation only, without credentials or network requests. |
+| `PATCH` | Send `{"enabled":false}` to retain the saved destination, language and errors, or `enabled: true` with all configuration fields to replace the destination atomically. Returns `204`. |
+| `POST /test` | Send the configuration fields from the form, even before enabling or saving. Delivers one test using that draft. Returns `204` on acceptance, or `200 {"warning":"NOTIFICATION_CLEAR_FAILED"}` if delivery succeeded but clearing the previous warning failed. Never saves a draft. |
+
+Configuration fields are `channel`, `locale` (the current portal language, `en`, `zh-hans` or `zh-hant`) and `params` (an object). The service trims values and stores only the selected channel's fields with an internal version.
+
+| Channel | Parameters |
+| --- | --- |
+| `bark` | `url` including the device key |
+| `dingtalk_bot` | `webhookUrl` including the access token and optional `secret` for signing |
+| `telegram_bot` | `botToken` and `chatId` as strings. Use a numeric chat ID or a public channel or supergroup username beginning with `@`. |
+
+Bark and DingTalk accept absolute HTTP and HTTPS destinations without userinfo or fragments, including internal services. Telegram uses its official API. Each POST has a 10-second timeout, does not forward cookies or follow redirects and requires a positive provider acknowledgement. The test endpoint returns `400` on invalid fields and `502` with a safe error code for a failed delivery. Failed tests never prevent saving a structurally valid configuration.
+
+An unreadable configuration yields empty parameters and `issue: NOTIFICATION_INVALID`. Reconfigure or disable it. An unknown channel or newer format yields `NOTIFICATION_UPGRADE` and blocks replacement with `409` until the server supports it. Disabling remains available. An absent issue is null.
+
+A failed automatic notification sets a safe error code and ISO timestamp. Clear both on successful delivery, a change of channel or connection details, or a successful test matching the saved enabled configuration and locale. Preserve them on language-only edits. Ignore late results from superseded requests. Neither the last error nor logs include raw provider responses.
 
 ## Deployment webhooks
 

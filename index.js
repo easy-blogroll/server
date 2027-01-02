@@ -48,7 +48,13 @@ export async function startServer(env = process.env, dependencies) {
   }
   const requestURL = nodeRequestURL(env);
   if (env.BLOGROLL_AUTO_MIGRATE !== 'false') await migrateDatabase(env);
-  const app = await createApplication(env, { readAsset, ...dependencies });
+  const pending = new Set();
+  function waitUntil(task) {
+    pending.add(task);
+    task.finally(() => pending.delete(task));
+    dependencies?.waitUntil?.(task);
+  }
+  const app = await createApplication(env, { readAsset, ...dependencies, waitUntil });
   const server = createServer(async (incoming, outgoing) => {
     try {
       const url = requestURL(incoming);
@@ -93,6 +99,7 @@ export async function startServer(env = process.env, dependencies) {
       clearInterval(interval);
       await running;
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      await Promise.allSettled(pending);
       await app.close();
     },
   };

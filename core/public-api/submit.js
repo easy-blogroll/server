@@ -70,5 +70,6 @@ export async function submit(request, db, env, fetch) {
     }
     throw error;
   }
-  return Response.json({ status: 'pending' }, { status: 201 });
+  const { siteName, siteUrl, siteDescription } = site;
+  return { siteName, siteUrl, siteDescription };
 }

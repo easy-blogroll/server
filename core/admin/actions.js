@@ -1,5 +1,6 @@
 'use strict';
 
+import { getNotifications, notificationStatus, prepareNotificationTest, saveNotifications } from './notifications.js';
 import { noContent } from '../http.js';
 import { createWebhook, deleteWebhook, deploymentTargets, listWebhooks, updateWebhook } from './webhooks.js';
 import { listSites, moderationTargets, moderateSites } from './moderation.js';
@@ -41,6 +42,9 @@ const endpoints = {
   '/totp/confirm': { POST: confirmTotp },
   '/totp/disable': { POST: disableTotp },
   '/totp/recovery-code': { GET: getRecoveryCode, POST: resetRecoveryCode },
+  '/settings/notifications': { GET: getNotifications, PATCH: saveNotifications },
+  '/settings/notifications/status': { GET: notificationStatus },
+  '/settings/notifications/test': { POST: prepareNotificationTest },
   '/settings/build-secret': { GET: getBuildSecret },
   '/settings/build-secret/reset': { POST: resetBuildSecret },
 };

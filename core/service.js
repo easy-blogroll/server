@@ -1,6 +1,7 @@
 'use strict';
 
 import { errorResponse, validateTransport } from './http.js';
+import { notifySubmission } from './notifications/service.js';
 import { submit } from './public-api/submit.js';
 import { runMaintenance } from './maintenance.js';
 import { prepareCredentials } from './admin/credential-state.js';
@@ -14,7 +15,7 @@ export function bindApplication(database, env, dependencies = {}) {
   const admin = adminRoutes(database, { ...dependencies, prepare, adminPassword: env.BLOGROLL_ADMIN_PASSWORD, invalidateSites: list.invalidate });
   return {
     database, prepare,
-    async fetch(request) {
+    async fetch(request, waitUntil = dependencies.waitUntil) {
       const url = new URL(request.url);
       const path = url.pathname;
       const submission = path === '/api/v1/submit';
@@ -26,7 +27,14 @@ export function bindApplication(database, env, dependencies = {}) {
             'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type',
           } });
         } else if (submission && request.method === 'POST') {
-          response = await submit(request, database, env, fetch);
+          const site = await submit(request, database, env, fetch);
+          response = Response.json({ status: 'pending' }, { status: 201 });
+          const delivery = notifySubmission(database, site, fetch);
+          try {
+            waitUntil?.(delivery);
+          } catch {
+            console.error('Could not extend the request lifetime for notifications.');
+          }
         } else if (path === '/api/v1/sites' && request.method === 'GET') {
           response = await list(request);
         } else {

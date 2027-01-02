@@ -26,10 +26,10 @@ async function getApplication(env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
       const app = await getApplication(env);
-      return await app.fetch(request);
+      return await app.fetch(request, task => ctx.waitUntil(task));
     } catch {
       console.error('Cloudflare D1 is unavailable. Check the DB binding and deployment migrations.');
       return databaseUnavailableResponse(request);
