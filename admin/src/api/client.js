@@ -28,6 +28,7 @@ export async function request(path, method = 'GET', data, signal) {
 }
 
 export const settings = '/api/admin/v1/settings';
+export const notifications = settings + '/notifications';
 export const session = '/api/admin/v1/session';
 export const totp = '/api/admin/v1/totp';
 export const passkeys = '/api/admin/v1/passkeys';

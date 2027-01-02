@@ -104,6 +104,13 @@ body {
 .factor-actions { display: flex; justify-content: space-between; margin-top: 12px; }
 .factor-actions button { height: auto; padding: 4px 0; }
 .settings-page { width: min(900px,93%); margin: auto; padding: 34px 0; }
+.notification-warning { width: min(1080px,93%); margin: 18px auto 0; }
+#notification-settings { scroll-margin-top: 16px; }
+.notification-fields,.notification-actions { padding: 0 24px 20px; }
+.notification-fields .rs-message { margin-bottom: 16px; }
+.notification-fields .field:last-child { margin-bottom: 0; }
+.notification-actions { justify-content: flex-end; }
+.notification-actions > :first-child:not(button) { margin-inline-end: auto; }
 .settings-page h1 { font-size: 26px; line-height: 1.55; margin: 0; }
 .settings-page h2 { font-size: 16px; line-height: 1.55; margin: 26px 0 10px; }
 .key-actions { margin-top: 14px; }
@@ -146,6 +153,7 @@ body {
   .settings-page { padding-top: 22px; }
 }
 @media(max-width:570px) {
+  .notification-fields,.notification-actions { padding: 0 16px 16px; }
   .setting-row { padding: 16px; gap: 10px; flex-wrap: wrap; }
   .key-actions { flex-wrap: wrap; }
   .key-field { flex-basis: 100%; }

@@ -6,6 +6,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 FROM dependencies AS portal
 RUN pnpm install --frozen-lockfile
 COPY admin ./admin
+COPY core/notifications/channels.js ./core/notifications/
 RUN pnpm run build
 
 FROM dependencies AS production

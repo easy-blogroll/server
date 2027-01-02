@@ -21,12 +21,15 @@ const { window } = dom;
 const { document } = window;
 const select = selector => document.querySelector(selector);
 const settings = '/api/admin/v1/settings';
+const notifications = settings + '/notifications';
 const session = '/api/admin/v1/session';
 const totp = '/api/admin/v1/totp';
 const passkeys = '/api/admin/v1/passkeys';
 const webhooks = '/api/admin/v1/webhooks';
 const siteImport = '/api/admin/v1/sites/import';
 const settingsResponses = {
+  [notifications]: [200, { enabled: false, channel: null, params: {}, locale: null }],
+  [notifications + '/status']: [200, { enabled: false }],
   [session]: [204],
   [totp]: [200, { totpEnabled: false }],
   [passkeys]: [200, []],
@@ -1531,4 +1534,178 @@ test('manual deployment recovers from a target read failure and waits for confir
   assert.deepEqual(state.dispatches, []);
   await click('#confirm-manual-deploy');
   assert.deepEqual(state.dispatches, [[1, 2]]);
+});
+
+async function notificationInput(name, value) {
+  const input = select('#notification-' + name);
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
+  await act(() => input.dispatchEvent(new window.Event('input', { bubbles: true })));
+}
+
+const notificationToggle = '#notification-settings [role=switch]';
+const notificationSave = '#save-notifications';
+const notificationTest = '#test-notifications';
+
+test('notification settings sit between deployment and security and discard drafts on every switch', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const url = 'http://bark:8080/key';
+  let saved = { enabled: true, channel: 'bark', params: { url }, locale: 'en' };
+  const writes = [];
+  mockApi(t, (path, method, body) => {
+    if (path === notifications && method === 'PATCH') {
+      writes.push(body);
+      saved = { ...saved, ...body };
+      return [204];
+    }
+    if (path === notifications) return [200, saved];
+    return settingsResponses[path];
+  });
+  await open('/admin/settings');
+  for (const lng of ['zh-hans', 'zh-hant', 'en']) {
+    await chooseLanguage(lng);
+    const labels = messages(lng);
+    assert.deepEqual([...document.querySelectorAll('main h2')].slice(-3).map(h => h.textContent),
+      [labels.blogDeployment, labels.notificationSettings, labels.security]);
+    assert.equal(select('#notification-url-hint').textContent, labels.notificationHttp);
+    assert.equal(document.getElementById(select(notificationToggle).getAttribute('aria-labelledby')).textContent, labels.notifyOnRequest);
+  }
+  assert.equal(select('#notification-url').value, url);
+  assert.equal(select('#notification-url').type, 'text');
+  assert.equal(select(notificationSave).disabled, true);
+  await notificationInput('url', ' ' + url + ' ');
+  assert.equal(select(notificationSave).disabled, true);
+  await notificationInput('url', 'invalid');
+  assert.equal(select(notificationTest).disabled, true);
+  assert.equal(select(notificationSave).disabled, true);
+  await change('notification-channel', 'telegram_bot');
+  assert.equal(select('#notification-url'), null);
+  await notificationInput('botToken', '123:unsaved');
+  await notificationInput('chatId', '-123');
+  await change('notification-channel', 'telegram_bot');
+  assert.equal(select('#notification-botToken').value, '123:unsaved');
+  assert.equal(select(notificationTest).disabled, false);
+  await change('notification-channel', 'bark');
+  assert.equal(select('#notification-url').value, url);
+  await change('notification-channel', 'telegram_bot');
+  assert.equal(select('#notification-botToken').value, '');
+  assert.equal(select('#notification-chatId').value, '');
+  await click(notificationToggle);
+  assert.equal(select(notificationTest), null);
+  assert.equal(select('#notification-channel'), null);
+  await click(notificationToggle);
+  assert.equal(select('#notification-url').value, url);
+  assert.equal(writes.length, 0);
+  await click(notificationToggle);
+  await click(notificationSave);
+  assert.deepEqual(writes, [{ enabled: false }]);
+  assert.equal(select(notificationSave), null);
+  assertSettingsToast('notificationsSaved');
+  await click(notificationToggle);
+  assert.equal(select('#notification-url').value, url);
+  await chooseLanguage('zh-hans');
+  await click(notificationSave);
+  assert.deepEqual(writes.at(-1), { enabled: true, channel: 'bark', params: { url }, locale: 'zh-hans' });
+  assert.equal(select(notificationSave).disabled, true);
+});
+
+test('test notifications use the unsaved form, show provider errors and never gate saving', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = Promise.withResolvers();
+  const attempts = [];
+  let saved = { enabled: false, channel: null, locale: null, params: {} };
+  mockApi(t, (path, method, body) => {
+    if (path === notifications + '/test') {
+      attempts.push(body);
+      return attempts.length === 1 ? pending.promise : reject('DINGTALK_KEYWORD');
+    }
+    if (path === notifications && method === 'PATCH') {
+      saved = body;
+      return [204];
+    }
+    if (path === notifications) return [200, saved];
+    return settingsResponses[path];
+  });
+  await open('/admin/settings');
+  assert.equal(select(notificationTest), null);
+  await click(notificationToggle);
+  assert.equal(select(notificationTest).disabled, true);
+  await change('notification-channel', 'dingtalk_bot');
+  const webhookUrl = 'https://robot.test/service?access_token=example';
+  await notificationInput('webhookUrl', webhookUrl);
+  assert.equal(select(notificationTest).disabled, false);
+  await notificationInput('secret', 'SECexample');
+  await click(notificationTest);
+  assert.equal(select(notificationTest).disabled, true);
+  assert.equal(select(notificationSave).disabled, true);
+  const draft = { channel: 'dingtalk_bot', locale: 'en', params: { webhookUrl, secret: 'SECexample' } };
+  assert.deepEqual(attempts, [draft]);
+  await act(() => pending.resolve([204]));
+  assert.equal(saved.enabled, false);
+  assertSettingsToast('notificationTestDraft');
+  await click(notificationTest);
+  assert.equal(select('#notification-settings [role=alert]').textContent, en.DINGTALK_KEYWORD);
+  assert.equal(select(notificationSave).disabled, false);
+  await click(notificationSave);
+  assert.deepEqual(saved, { ...draft, enabled: true });
+  assert.equal(select('#notification-secret').value, 'SECexample');
+  assert.equal(select('#notification-settings [role=alert]'), null);
+});
+
+test('notification warnings use a credential-free summary and recover independently in settings', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let saved = { enabled: true, channel: 'bark', params: { url: 'https://push.test/key' }, locale: 'en', lastErrorCode: 'BARK_DEVICE' };
+  let offline = true;
+  mockApi(t, path => {
+    if (path.startsWith('/api/admin/v1/sites?')) return [200, { items: [], total: 0 }];
+    if (path === notifications + '/status') return [200, { enabled: true, lastErrorCode: saved.lastErrorCode }];
+    if (path === notifications + '/test') {
+      saved = { ...saved, lastErrorCode: null };
+      return [204];
+    }
+    if (path === notifications) {
+      if (offline) throw new Error('offline');
+      return [200, saved];
+    }
+    return settingsResponses[path];
+  });
+  await open('/admin');
+  assert.match(select('.notification-warning').textContent, /device key/);
+  assert.ok(!calls.some(call => call.path === notifications));
+  await click('.notification-warning a');
+  assert.ok(select('#notification-settings [role=alert]'));
+  assert.ok(select('#setup-totp'));
+  offline = false;
+  await click('#notification-settings button');
+  assert.match(select('#notification-settings [role=alert]').textContent, /device key/);
+  await click(notificationTest);
+  assertSettingsToast('notificationTestSent');
+  assert.equal(select('.notification-warning'), null);
+  assert.equal(select('#notification-settings [role=alert]'), null);
+  saved = { ...saved, params: {}, issue: 'NOTIFICATION_INVALID' };
+  await act(async () => window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true })));
+  assert.equal(select('#notification-settings [role=alert]').textContent, en.NOTIFICATION_INVALID);
+  assert.equal(select(notificationTest).disabled, true);
+  await notificationInput('url', 'https://fixed.test/new');
+  assert.equal(select(notificationSave).disabled, false);
+});
+
+test('a superseded notification test cannot discard edits after returning to settings', async t => {
+  const pending = Promise.withResolvers();
+  mockApi(t, path => {
+    if (path === notifications) return [200, {
+      enabled: true, channel: 'bark', params: { url: 'https://bark.test/key' }, locale: 'en', lastErrorCode: 'BARK_DEVICE',
+    }];
+    if (path === notifications + '/test') return pending.promise;
+    if (path.startsWith('/api/admin/v1/sites?')) return [200, { items: [], total: 0 }];
+    return settingsResponses[path];
+  });
+  await open('/admin/settings');
+  await click(notificationTest);
+  await click('nav a[href="/admin"]');
+  await click('nav a[href="/admin/settings"]');
+  const edit = 'https://bark.test/replacement';
+  await notificationInput('url', edit);
+  await act(() => pending.resolve([204]));
+  assert.equal(select('#notification-url').value, edit);
+  assert.equal(select('#settings-toasts [role=status]'), null);
 });

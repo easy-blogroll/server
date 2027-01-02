@@ -51,6 +51,7 @@ async function open(t, save) {
   const calls = [];
   let revision = 0;
   t.mock.method(globalThis, 'fetch', async (path, options) => {
+    if (path.endsWith('/notifications/status')) return Response.json({ enabled: false });
     if (path.endsWith('/webhooks')) return Response.json([{ id: 1 }]);
     if (path.endsWith('/order')) {
       calls.push({ path, method: options.method, ...JSON.parse(options.body) });
