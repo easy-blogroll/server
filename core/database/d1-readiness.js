@@ -1,6 +1,6 @@
 'use strict';
 
-import snapshot from '../../drizzle/d1/meta/0001_snapshot.json' with { type: 'json' };
+import snapshot from '../../drizzle/d1/meta/0002_snapshot.json' with { type: 'json' };
 import journal from '../../drizzle/d1/meta/_journal.json' with { type: 'json' };
 import { checkColumns, restore } from './structure.js';
 
@@ -16,6 +16,7 @@ export const readinessQueries = [
     FROM sqlite_schema t JOIN pragma_index_list(t.name) i JOIN pragma_index_info(i.name) c
     WHERE ${project} AND i.partial = 0 ORDER BY c.seqno`,
   `SELECT EXISTS(SELECT 1 FROM settings WHERE id = 1)
+    AND EXISTS(SELECT 1 FROM notification_settings WHERE id = 1)
     AND EXISTS(SELECT 1 FROM admins WHERE id = 1)
     AND EXISTS(SELECT 1 FROM installation_secrets WHERE id = 1) AS ready`,
 ];

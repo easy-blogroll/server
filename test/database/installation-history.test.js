@@ -33,6 +33,7 @@ for (const type of ['MYSQL', 'PG']) {
       const [baseline] = await migrationHistory(db);
       await db.query('ALTER TABLE sites DROP COLUMN sort_order');
       await assert.rejects(assertDatabaseReady(db), /Unexpected schema for sites.sort_order/);
+      await db.query('DROP TABLE notification_settings');
       await db.query(`DELETE FROM ${ledgerName(db)} WHERE created_at > ?`, [baseline.created_at]);
       await assert.rejects(assertDatabaseReady(db), /migrations are incomplete/);
       await db.query(`INSERT INTO sites (site_name, site_description, site_url, favicon_url, is_approved, deleted_at)

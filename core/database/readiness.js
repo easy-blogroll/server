@@ -6,6 +6,8 @@ import mysqlSnapshot from '../../drizzle/mysql/meta/0000_snapshot.json' with { t
 import postgresSnapshot from '../../drizzle/postgres/meta/0000_snapshot.json' with { type: 'json' };
 import mysqlSiteOrder from '../../drizzle/mysql/meta/0001_snapshot.json' with { type: 'json' };
 import postgresSiteOrder from '../../drizzle/postgres/meta/0001_snapshot.json' with { type: 'json' };
+import mysqlNotifications from '../../drizzle/mysql/meta/0002_snapshot.json' with { type: 'json' };
+import postgresNotifications from '../../drizzle/postgres/meta/0002_snapshot.json' with { type: 'json' };
 import mysqlHashes from '../../drizzle/mysql/hashes.json' with { type: 'json' };
 import mysqlJournal from '../../drizzle/mysql/meta/_journal.json' with { type: 'json' };
 import postgresHashes from '../../drizzle/postgres/hashes.json' with { type: 'json' };
@@ -13,7 +15,7 @@ import postgresJournal from '../../drizzle/postgres/meta/_journal.json' with { t
 
 export const migrationLedger = '__drizzle_migrations';
 
-const snapshots = { mysql: [mysqlSnapshot, mysqlSiteOrder], postgres: [postgresSnapshot, postgresSiteOrder] };
+const snapshots = { mysql: [mysqlSnapshot, mysqlSiteOrder, mysqlNotifications], postgres: [postgresSnapshot, postgresSiteOrder, postgresNotifications] };
 const hashes = { mysql: mysqlHashes, postgres: postgresHashes };
 const journals = { mysql: mysqlJournal, postgres: postgresJournal };
 const retryInstruction = 'Run db:migrate against this database before starting the service.';
@@ -83,11 +85,13 @@ export function migrationHistory(db) {
   return db.query(`SELECT hash, created_at FROM ${ledgerName(db)} ORDER BY created_at`);
 }
 
-export async function installationState(db) {
+export async function installationState(db, notifications = true) {
+  const notificationId = notifications ? `(SELECT id FROM ${tableName(db, 'notification_settings')} WHERE id = 1)` : '1';
   const [row] = await db.query(`SELECT (SELECT id FROM ${tableName(db, 'settings')} WHERE id = 1) AS settings_id,
     (SELECT id FROM ${tableName(db, 'admins')} WHERE id = 1) AS admin_id,
+    ${notificationId} AS notification_id,
     (SELECT id FROM ${tableName(db, 'installation_secrets')} WHERE id = 1) AS installation_id`);
-  return { admin: row.admin_id === 1, settings: row.settings_id === 1, secrets: row.installation_id === 1 };
+  return { notifications: row.notification_id === 1, admin: row.admin_id === 1, settings: row.settings_id === 1, secrets: row.installation_id === 1 };
 }
 
 export async function assertDatabaseReady(database) {
@@ -155,7 +159,8 @@ export async function assertInstallation(db, tables, version, allowExtra = false
       }
     }
   }
-  const installation = await installationState(db);
+  const installation = await installationState(db, names.includes('notification_settings'));
+  if (!installation.notifications) throw new Error(`Database installation is incomplete${target}. Missing notification settings. ${restore}`);
   if (!installation.settings || !installation.secrets || !installation.admin) {
     throw new Error(`Database installation is incomplete${target}. Restore the settings, installation_secrets and admins tables from the same backup or reinitialize in a new database or schema.`);
   }

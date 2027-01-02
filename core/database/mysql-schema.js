@@ -49,6 +49,20 @@ export const settings = mysqlTable('settings', {
   check('settings_sites_revision_check', sql`sites_revision >= 0`),
 ]);
 
+export const notificationSettings = mysqlTable('notification_settings', {
+  id: smallint('id').primaryKey(),
+  enabled: boolean('notification_enabled').notNull().default(false),
+  channel: exactVarchar('notification_channel', { length: 64 }),
+  params: text('channel_params'),
+  locale: exactVarchar('notification_locale', { length: 16 }),
+  revision: int('revision').notNull().default(0),
+  lastErrorCode: exactVarchar('last_error_code', { length: 64 }),
+  lastErrorAt: instant('last_error_at'),
+}, t => [
+  check('notification_settings_id_check', sql`id = 1`),
+  booleanCheck('notification_settings', t.enabled),
+]);
+
 export const installationSecrets = mysqlTable('installation_secrets', {
   id: smallint('id').primaryKey(),
   buildSecret: mediumtext('build_secret').notNull(),

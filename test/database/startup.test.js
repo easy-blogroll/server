@@ -36,7 +36,7 @@ for (const type of ['MYSQL', 'PG']) {
         assert.equal(response.status, 404);
         assert.equal((await response.json()).error.code, 'NOT_FOUND');
         history = await migrationHistory(db);
-        assert.equal(history.length, 2);
+        assert.equal(history.length, 3);
         assert.match(history[0].hash, /^[a-f0-9]{64}$/);
 
         const save = (site, favicon = site) => db.query(
@@ -106,7 +106,7 @@ test('concurrent MySQL migrations leave pooled connections available for DDL', {
   try {
     // Eight cold starts share a pool of five connections.
     await Promise.all(Array.from({ length: 8 }, () => migrate(db)));
-    assert.equal((await migrationHistory(db)).length, 2);
+    assert.equal((await migrationHistory(db)).length, 3);
   } finally {
     await db.close();
   }
@@ -114,6 +114,30 @@ test('concurrent MySQL migrations leave pooled connections available for DDL', {
 
 for (const type of ['MYSQL', 'PG']) {
   const source = process.env[`TEST_${type}_URL`];
+  test(`${type} upgrades an existing blog without replacing the notification settings on restart`, { skip: !source }, async t => {
+    const { env } = await freshDatabase(t, source);
+    const db = openDatabase(databaseConfig(env));
+    try {
+      await migrate(db);
+      const [owner] = await db.query('SELECT * FROM admins');
+      const history = await migrationHistory(db);
+      await db.query('DROP TABLE notification_settings');
+      await db.query('DELETE FROM __drizzle_migrations WHERE hash = ?', [history[2].hash]);
+      await assert.rejects(assertDatabaseReady(db), /migrations are incomplete/);
+      await migrate(db);
+      assert.deepEqual(await db.query('SELECT * FROM admins'), [owner]);
+      const [defaults] = await db.query('SELECT * FROM notification_settings');
+      assert.equal(Boolean(defaults.notification_enabled), false);
+      assert.equal(defaults.channel_params, null);
+      await assert.rejects(db.query('INSERT INTO notification_settings (id) VALUES (2)'));
+      await db.query("UPDATE notification_settings SET notification_channel = 'bark'");
+      await migrate(db);
+      assert.deepEqual(await db.query('SELECT notification_channel FROM notification_settings'), [{ notification_channel: 'bark' }]);
+    } finally {
+      await db.close();
+    }
+  });
+
   test(`${type} preserves unrelated tables and never repairs damaged installations`, { skip: !source }, async t => {
     const { env } = await freshDatabase(t, source);
     const db = openDatabase(databaseConfig(env));
@@ -129,6 +153,10 @@ for (const type of ['MYSQL', 'PG']) {
       await db.query('ALTER TABLE webhooks RENAME COLUMN url TO old_url');
       await assert.rejects(migrate(db), /Unexpected schema for webhooks.url/);
       await db.query('ALTER TABLE webhooks RENAME COLUMN old_url TO url');
+      await db.query('DELETE FROM notification_settings');
+      await assert.rejects(assertDatabaseReady(db), /Missing notification settings/);
+      await assert.rejects(migrate(db), /Missing notification settings/);
+      await db.query('INSERT INTO notification_settings (id) VALUES (1)');
       for (const table of ['admins', 'settings', 'installation_secrets']) await db.query('DELETE FROM ' + table);
       await assert.rejects(migrate(db), /installation is incomplete/);
       assert.deepEqual(await db.query('SELECT id FROM installation_secrets'), []);

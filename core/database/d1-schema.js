@@ -53,6 +53,20 @@ export const settings = sqliteTable('settings', {
   check('settings_sites_revision_check', sql`sites_revision >= 0`),
 ]);
 
+export const notificationSettings = sqliteTable('notification_settings', {
+  id: integer('id').primaryKey(),
+  enabled: boolean('notification_enabled').notNull().default(false),
+  channel: text('notification_channel'),
+  params: text('channel_params'),
+  locale: text('notification_locale'),
+  revision: integer('revision').notNull().default(0),
+  lastErrorCode: text('last_error_code'),
+  lastErrorAt: instant('last_error_at'),
+}, () => [
+  check('notification_settings_id_check', sql`id = 1`),
+  check('notification_settings_enabled_check', sql`notification_enabled IN (0, 1)`),
+]);
+
 export const installationSecrets = sqliteTable('installation_secrets', {
   id: integer('id').primaryKey(),
   buildSecret: text('build_secret').notNull(),

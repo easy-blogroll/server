@@ -65,16 +65,16 @@ test('PostgreSQL checks installation rows only in the configured schema', {
     await migrate(database);
     await database.transaction(async db => {
       await db.query('SET LOCAL search_path TO public');
-      for (const table of ['settings', 'admins', 'installation_secrets']) {
+      for (const table of ['settings', 'admins', 'installation_secrets', 'notification_settings']) {
         await db.query(`CREATE TABLE public.${table} (id integer)`);
       }
       await assertDatabaseReady(db);
 
-      for (const table of ['settings', 'admins', 'installation_secrets']) {
+      for (const table of ['settings', 'admins', 'installation_secrets', 'notification_settings']) {
         await db.query(`INSERT INTO public.${table} VALUES (1)`);
         await db.query(`DELETE FROM "select".${table}`);
       }
-      assert.deepEqual(await installationState(db), { admin: false, settings: false, secrets: false });
+      assert.deepEqual(await installationState(db), { admin: false, settings: false, secrets: false, notifications: false });
       await assert.rejects(assertDatabaseReady(db), /installation is incomplete/);
     });
   } finally {

@@ -1,4 +1,4 @@
-# Database schema v2
+# Database schema v3
 
 MySQL (InnoDB), PostgreSQL and Cloudflare D1 (SQLite) implement the same logical schema.
 The wire format is defined in [APIS.md](APIS.md).
@@ -109,6 +109,21 @@ A late fill then cannot overwrite a newer version.
 If the cache is unavailable, serve a fresh database read.
 Webhook dispatch takes place outside the site transaction.
 The portal stores theme and language preferences in the browser.
+
+## `notification_settings`
+
+Migration `0002_notification_settings` creates and seeds one independent row in all three engines.
+The singleton must be present before startup. Keep existing configuration on restart and never change the published-list revision when updating it.
+
+| Column | Meaning |
+|---|---|
+| `id` | Primary key constrained to 1. |
+| `notification_enabled` | Boolean, initially false. Disabling preserves the selected channel and its parameters. |
+| `notification_channel` | Nullable channel identifier (`bark`, `dingtalk_bot` or `telegram_bot`). |
+| `channel_params` | Nullable text containing a versioned JSON object for the selected channel only. It includes plaintext credentials. Protect database access and backups. |
+| `notification_locale` | Portal locale at save time (`en`, `zh-hans` or `zh-hant`). Initially null. |
+| `revision` | Integer starting at zero. Increment on configuration writes. Match this revision when recording delivery outcomes so a previous configuration cannot overwrite the current state. |
+| `last_error_code`, `last_error_at` | Nullable safe error code and UTC timestamp of the unresolved delivery failure. No response body or delivery history. |
 
 ## `installation_secrets`
 
@@ -251,7 +266,7 @@ pnpm exec drizzle-kit generate --config=drizzle.d1.config.js
    Fail startup when supplied values conflict or identify different engines.
    Open the selected adapter and use a pool where the runtime supports it.
 2. Run `db:migrate` over a direct connection. A new installation can share a database or schema with unrelated tables. Reserve project table names and the migration ledger. An empty ledger with no project tables is safe to retry. Legacy project tables, an incompatible ledger or a partial installation stop migration. The consolidated MySQL and D1 baselines have no automatic upgrade path from earlier development builds.
-3. Under the migration lock, compare the ledger with the bundled migrations and validate existing tables against the Drizzle snapshot for the installed version before applying any upgrade. Verify the result before serving traffic. Only a fresh installation creates the three singleton rows. If any or all are missing on an existing installation, check the target, restore a consistent backup or initialize a new database or schema. The service never drops or repairs existing tables.
+3. Under the migration lock, compare the ledger with the bundled migrations and validate existing tables against the Drizzle snapshot for the installed version before applying any upgrade. Verify the result before serving traffic. Fresh installations initialize the administrator, settings and installation secrets. Migration `0002` adds notification settings on both new installations and upgrades. If any or all are missing on an existing installation, check the target, restore a consistent backup or initialize a new database or schema. The service never drops or repairs existing tables.
    The checks cover table and column names, types, explicit collations, nullability and primary keys. MySQL and PostgreSQL also check required unique, foreign key and check constraint names. D1 checks the table, name, uniqueness and columns of required indexes. These checks do not compare every default, index definition or constraint expression.
 4. Run session and flow expiry cleanup independently of schema migration.
    Docker and local Node apply migrations by default. Vercel uses `DATABASE_URL` for production migrations and at runtime.
@@ -266,7 +281,7 @@ Every connection sets `search_path` to the selected schema alone. All applicatio
 
 A session advisory lock keyed by database and schema serializes migrations for that installation. Other schemas can migrate independently. Under the lock, the runner checks the selected schema and migration history, creates the ledger if needed, then applies pending SQL and ledger entries in one transaction. Failed SQL can leave an empty ledger. Correct the cause and rerun `db:migrate`.
 
-Migration requires the recorded timestamps and hashes to match a prefix of the bundled migrations. Startup checks schema access, readable tables, the required ledger timestamps and hashes, and the three singleton rows in the selected schema. Startup accepts additional later migrations so a previous release can continue serving during rollout.
+Migration requires the recorded timestamps and hashes to match a prefix of the bundled migrations. Startup checks schema access, readable tables, the required ledger timestamps and hashes, and all singleton rows required by this release in the selected schema. Startup accepts additional later migrations so a previous release can continue serving during rollout.
 
 ### Maintaining SQL migrations
 
